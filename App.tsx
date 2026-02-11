@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, Fragment } from 'react';
 import { 
   Employee, Shift, TradeRequest, TradeStatus, Notification, SwapConfig, AvailabilityStatus, TimeOffRequest, TimeOffType 
 } from './types';
@@ -29,7 +29,7 @@ const App: React.FC = () => {
   const [trades, setTrades] = useState<TradeRequest[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-  const [groupBy, setGroupBy] = useState<GroupByOption>('group');
+  const [groupBy, _setGroupBy] = useState<GroupByOption>('group');
   const [searchTerm, setSearchTerm] = useState('');
   const [swapConfig, setSwapConfig] = useState<SwapConfig>(DEFAULT_SWAP_CONFIG);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -651,7 +651,7 @@ const App: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-slate-100 text-[10px]">
             {orderedGroupNames.map((groupName) => (
-              <React.Fragment key={groupName}>
+              <Fragment key={groupName}>
                 <tr className="bg-slate-50/50 border-y border-slate-200">
                   <td colSpan={visibleDates.length + 1} className="p-1.5 px-3 sticky left-0 z-10 font-black text-slate-400 bg-slate-50 uppercase tracking-widest text-[9px]">
                     {groupName}
@@ -718,7 +718,7 @@ const App: React.FC = () => {
                     })}
                   </tr>
                 ))}
-              </React.Fragment>
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -947,7 +947,7 @@ const App: React.FC = () => {
     const isMe = shift.employeeId === CURRENT_USER_ID;
     const baseOptions = [
       { label: 'Export to Calendar', icon: 'fa-calendar-plus', onClick: () => handleExportSingleShift(shift.id) },
-      { label: 'View Personnel Details', icon: 'fa-id-card', onClick: () => console.log('bio') },
+      { label: 'View Personnel Details', icon: 'fa-id-card', onClick: () => { /* TODO: Open personnel detail view */ } },
     ];
     if (isMe) {
       return [
