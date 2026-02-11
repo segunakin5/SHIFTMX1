@@ -12,7 +12,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:migrate": "supabase db push",
+    "db:types": "supabase gen types typescript --local > src/types/database.ts",
+    "db:studio": "echo 'Open http://localhost:54323 in your browser'"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.2.0",
@@ -37,6 +43,7 @@
     "eslint": "^9.39.2",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^28.0.0",
+    "supabase": "^2.76.7",
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.55.0",
     "vite": "^6.2.0",
