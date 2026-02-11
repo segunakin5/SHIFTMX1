@@ -244,7 +244,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [tradeAnalysis, setTradeAnalysis] = useState<{ status: string; reasoning: string } | undefined>();
   /* ─── derived ─── */
-  const currentUser = useMemo(() => employees.find(e => e.id === CURRENT_USER_ID)!, [employees]);
+  const PLACEHOLDER_USER: Employee = { id: '', name: '', role: 'EMPLOYEE', group: '', department: '', avatar: '', skills: [], status: 'FT' };
+  const currentUser = useMemo(() => employees.find(e => e.id === CURRENT_USER_ID) ?? PLACEHOLDER_USER, [employees]);
   const isManager = currentUser.role === 'MANAGER' || currentUser.role === 'LEAD';
 
   const visibleDates = useMemo(() => {
