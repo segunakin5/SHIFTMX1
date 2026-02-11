@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { ToastProvider } from './src/components/Toast';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import LoadingSpinner from './src/components/LoadingSpinner';
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import './src/styles/app.css';
 
 // Lazy-loaded pages
