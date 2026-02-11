@@ -185,6 +185,8 @@ function downloadFile(content: string, filename: string, mimeType: string) {
 
 /* ── Provider ──────────────────────────────────────────── */
 
+const PLACEHOLDER_USER: Employee = { id: '', name: '', role: 'EMPLOYEE', group: '', department: '', avatar: '', skills: [], status: 'FT' };
+
 export function AppProvider({ children }: { children: ReactNode }) {
   /* ─── React Query: reads ─── */
   const employeesQuery = useEmployees();
@@ -209,8 +211,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (employeesQuery.data ?? []).filter(e => e.id !== 'unassigned'),
     [employeesQuery.data]
   );
-  const shifts = shiftsQuery.data ?? [];
-  const freeShifts = freeShiftsQuery.data ?? [];
+  const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
+  const freeShifts = useMemo(() => freeShiftsQuery.data ?? [], [freeShiftsQuery.data]);
   const trades = tradesQuery.data ?? [];
   const notifications = notificationsQuery.data ?? [];
   const timeOffRequests = timeOffQuery.data ?? [];
@@ -244,7 +246,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [tradeAnalysis, setTradeAnalysis] = useState<{ status: string; reasoning: string } | undefined>();
   /* ─── derived ─── */
-  const PLACEHOLDER_USER: Employee = { id: '', name: '', role: 'EMPLOYEE', group: '', department: '', avatar: '', skills: [], status: 'FT' };
   const currentUser = useMemo(() => employees.find(e => e.id === CURRENT_USER_ID) ?? PLACEHOLDER_USER, [employees]);
   const isManager = currentUser.role === 'MANAGER' || currentUser.role === 'LEAD';
 

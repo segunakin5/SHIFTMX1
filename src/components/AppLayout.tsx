@@ -14,11 +14,6 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  /* ─── loading guard ─── */
-  if (ctx.isDataLoading) {
-    return <LoadingSpinner fullscreen message="Loading shift data…" />;
-  }
-
   /* ─── layout-only state ─── */
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
@@ -54,6 +49,11 @@ export default function AppLayout() {
     () => ctx.contextMenu.shiftId ? ctx.shifts.find(s => s.id === ctx.contextMenu.shiftId) ?? null : null,
     [ctx.contextMenu.shiftId, ctx.shifts],
   );
+
+  /* ─── loading guard (below all hooks) ─── */
+  if (ctx.isDataLoading) {
+    return <LoadingSpinner fullscreen message="Loading shift data…" />;
+  }
 
   const getShiftIcon = (type: string) => {
     switch (type) {

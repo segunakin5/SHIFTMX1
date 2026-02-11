@@ -65,7 +65,7 @@ const generateManifestShifts = (): Shift[] => {
         currentDate.setDate(startDay.getDate() + d);
         const dateStr = currentDate.toISOString().split('T')[0];
         
-        let shift: Partial<Shift> = {
+        const shift: Partial<Shift> = {
           id: `s-${dateStr}-${emp.id}`,
           employeeId: emp.id,
           date: dateStr,

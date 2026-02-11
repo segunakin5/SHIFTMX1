@@ -10,7 +10,7 @@
 export function sanitizeText(input: string): string {
   if (!input) return '';
 
-  let sanitized = input
+  const sanitized = input
     // Remove HTML tags
     .replace(/<[^>]*>/g, '')
     // Remove dangerous protocols
