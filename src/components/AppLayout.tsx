@@ -7,11 +7,17 @@ import TradeModal from '../../components/TradeModal';
 import NoteModal from '../../components/NoteModal';
 import PickConfirmModal from '../../components/PickConfirmModal';
 import ShiftAssignModal from '../../components/ShiftAssignModal';
+import LoadingSpinner from './LoadingSpinner';
 
 export default function AppLayout() {
   const ctx = useAppContext();
   const location = useLocation();
   const navigate = useNavigate();
+
+  /* ─── loading guard ─── */
+  if (ctx.isDataLoading) {
+    return <LoadingSpinner fullscreen message="Loading shift data…" />;
+  }
 
   /* ─── layout-only state ─── */
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);

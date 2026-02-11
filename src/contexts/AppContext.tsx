@@ -1,13 +1,20 @@
 import {
-  createContext, useContext, useState, useMemo,
+  createContext, useContext, useState, useMemo, useEffect, useCallback,
   type ReactNode, type Dispatch, type SetStateAction
 } from 'react';
 import {
   type Employee, type Shift, type TradeRequest, TradeStatus, type Notification,
   type SwapConfig, type AvailabilityStatus, type TimeOffRequest, type TimeOffType
 } from '../../types';
-import { CURRENT_USER_ID, MOCK_EMPLOYEES, MOCK_SHIFTS, MANIFEST_START_DATE } from '../../constants';
+import { CURRENT_USER_ID, MANIFEST_START_DATE } from '../../constants';
 import { analyzeTradeConflict } from '../../services/geminiService';
+import {
+  useEmployees, useShifts, useFreeShifts, useTrades,
+  useNotifications, useTimeOffRequests, useSwapConfig,
+  useUpdateShift, useCreateTrade, useUpdateTradeStatus,
+  useCreateTimeOffRequest, useCreateNotification, useMarkNotificationRead,
+  useUpdateSwapConfig,
+} from '../hooks/useQueries';
 
 /* ── Exported types ────────────────────────────────────── */
 
@@ -35,6 +42,9 @@ export interface ProposingTradeState {
 /* ── Context shape ─────────────────────────────────────── */
 
 export interface AppContextType {
+  /* loading */
+  isDataLoading: boolean;
+
   /* core data */
   shifts: Shift[];
   employees: Employee[];
@@ -122,13 +132,6 @@ const DEFAULT_SWAP_CONFIG: SwapConfig = {
   nonTradableLocations: ['On-Call'],
 };
 
-const INITIAL_FREE_SHIFTS: Shift[] = [
-  { id: 'free-1', employeeId: 'unassigned', date: '2024-05-25', displayTime: '7:30-4P', code: 'VSC', type: 'Day', location: 'ER', availabilityStatus: 'OPEN' },
-  { id: 'free-2', employeeId: 'unassigned', date: '2024-05-26', displayTime: '3-11:30P', code: 'MPC', type: 'Evening', location: 'Main Hospital', availabilityStatus: 'OPEN' },
-  { id: 'free-3', employeeId: 'unassigned', date: '2024-05-27', displayTime: '11-7:30A', code: 'DTN', type: 'Night', location: 'Trauma', availabilityStatus: 'OPEN' },
-  { id: 'free-4', employeeId: 'unassigned', date: '2024-06-02', displayTime: '8:30-5P', code: 'MJ', type: 'Day', location: 'Outpatient', availabilityStatus: 'OPEN' },
-];
-
 /* ── Private helpers (pure / side-effect-free) ─────────── */
 
 function parseShiftTimeToDate(dateStr: string, timeStr?: string): { start: Date; end: Date } | null {
@@ -183,14 +186,52 @@ function downloadFile(content: string, filename: string, mimeType: string) {
 /* ── Provider ──────────────────────────────────────────── */
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  /* ─── state ─── */
-  const [shifts, setShifts] = useState<Shift[]>(MOCK_SHIFTS);
-  const [employees] = useState<Employee[]>(MOCK_EMPLOYEES);
-  const [trades, setTrades] = useState<TradeRequest[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [swapConfig, setSwapConfig] = useState<SwapConfig>(DEFAULT_SWAP_CONFIG);
-  const [freeShifts, setFreeShifts] = useState<Shift[]>(INITIAL_FREE_SHIFTS);
-  const [timeOffRequests, setTimeOffRequests] = useState<TimeOffRequest[]>([]);
+  /* ─── React Query: reads ─── */
+  const employeesQuery = useEmployees();
+  const shiftsQuery = useShifts();
+  const freeShiftsQuery = useFreeShifts();
+  const tradesQuery = useTrades();
+  const notificationsQuery = useNotifications(CURRENT_USER_ID);
+  const timeOffQuery = useTimeOffRequests();
+  const swapConfigQuery = useSwapConfig('Radiology');
+
+  /* ─── React Query: mutations ─── */
+  const updateShiftMutation = useUpdateShift();
+  const createTradeMutation = useCreateTrade();
+  const updateTradeStatusMutation = useUpdateTradeStatus();
+  const createTimeOffMutation = useCreateTimeOffRequest();
+  const createNotificationMutation = useCreateNotification();
+  const markNotificationReadMutation = useMarkNotificationRead();
+  const updateSwapConfigMutation = useUpdateSwapConfig();
+
+  /* ─── resolved data ─── */
+  const employees = useMemo(() =>
+    (employeesQuery.data ?? []).filter(e => e.id !== 'unassigned'),
+    [employeesQuery.data]
+  );
+  const shifts = shiftsQuery.data ?? [];
+  const freeShifts = freeShiftsQuery.data ?? [];
+  const trades = tradesQuery.data ?? [];
+  const notifications = notificationsQuery.data ?? [];
+  const timeOffRequests = timeOffQuery.data ?? [];
+
+  /* ─── swap config: local state synced from server ─── */
+  const [localSwapConfig, setLocalSwapConfig] = useState<SwapConfig>(DEFAULT_SWAP_CONFIG);
+  useEffect(() => {
+    if (swapConfigQuery.data) setLocalSwapConfig(swapConfigQuery.data);
+  }, [swapConfigQuery.data]);
+
+  const setSwapConfig = useCallback((action: SetStateAction<SwapConfig>) => {
+    setLocalSwapConfig(prev => {
+      const next = typeof action === 'function' ? action(prev) : action;
+      updateSwapConfigMutation.mutate({ department: 'Radiology', config: next });
+      return next;
+    });
+  }, [updateSwapConfigMutation]);
+
+  const swapConfig = localSwapConfig;
+
+  const isDataLoading = employeesQuery.isLoading || shiftsQuery.isLoading;
   const [viewMode, setViewMode] = useState<ViewMode>('week');
   const [viewDate, setViewDate] = useState<Date>(new Date(MANIFEST_START_DATE + 'T00:00:00'));
   const [searchTerm, setSearchTerm] = useState('');
@@ -308,12 +349,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ─── private helpers ─── */
   const addNotification = (notif: Omit<Notification, 'id' | 'read' | 'timestamp'>) => {
-    setNotifications(prev => [{
-      ...notif,
-      id: `nt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      read: false,
-      timestamp: Date.now(),
-    }, ...prev]);
+    createNotificationMutation.mutate({ ...notif, read: false });
   };
 
   const generateICS = (exportShifts: Shift[]) => {
@@ -385,86 +421,102 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!proposingTrade.targetShiftId || !proposingTrade.initiatorShiftId) return;
     const targetShift = shifts.find(s => s.id === proposingTrade.targetShiftId)!;
     const initiatorShift = shifts.find(s => s.id === proposingTrade.initiatorShiftId)!;
-    const newTrade: TradeRequest = {
-      id: `tr-${Date.now()}`, initiatorId: CURRENT_USER_ID,
-      initiatorShiftId: proposingTrade.initiatorShiftId, targetShiftId: proposingTrade.targetShiftId,
-      targetEmployeeId: targetShift.employeeId, status: TradeStatus.PROPOSED,
-      timestamp: Date.now(), aiAnalysis: tradeAnalysis?.reasoning,
-    };
-    setTrades([...trades, newTrade]);
-    addNotification({
-      recipientId: targetShift.employeeId, title: 'Swap Proposal Received',
-      message: `${currentUser.name} wants to swap their shift on ${initiatorShift.date} for your shift on ${targetShift.date}.`,
-      type: 'TRADE_PROPOSAL', tradeId: newTrade.id,
-    });
+    createTradeMutation.mutate(
+      {
+        initiatorId: CURRENT_USER_ID,
+        initiatorShiftId: proposingTrade.initiatorShiftId,
+        targetShiftId: proposingTrade.targetShiftId,
+        targetEmployeeId: targetShift.employeeId,
+        status: TradeStatus.PROPOSED,
+        aiAnalysis: tradeAnalysis?.reasoning,
+      },
+      {
+        onSuccess: (trade) => {
+          addNotification({
+            recipientId: targetShift.employeeId, title: 'Swap Proposal Received',
+            message: `${currentUser.name} wants to swap their shift on ${initiatorShift.date} for your shift on ${targetShift.date}.`,
+            type: 'TRADE_PROPOSAL', tradeId: trade.id,
+          });
+        },
+      }
+    );
     setProposingTrade({ targetShiftId: null, initiatorShiftId: null });
     setTradeAnalysis(undefined);
   };
 
   const handleTradeAction = (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY') => {
-    setTrades(prev => prev.map(t => {
-      if (t.id !== tradeId) return t;
-      const initiator = getEmp(t.initiatorId)!;
-      const target = getEmp(t.targetEmployeeId)!;
-      let newStatus = t.status;
+    const trade = trades.find(t => t.id === tradeId);
+    if (!trade) return;
+    const initiator = getEmp(trade.initiatorId)!;
+    const target = getEmp(trade.targetEmployeeId)!;
 
-      if (action === 'ACCEPT') {
-        newStatus = TradeStatus.ACCEPTED_BY_B;
-        addNotification({ recipientId: t.initiatorId, title: 'Proposal Accepted', message: `${target.name} accepted your swap proposal. Pending manager approval.`, type: 'TRADE_UPDATE', tradeId: t.id });
-        employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
-          addNotification({ recipientId: mgr.id, title: 'Action Required: Swap Approval', message: `${initiator.name} and ${target.name} have agreed to swap shifts.`, type: 'MANAGER_ACTION', tradeId: t.id });
-        });
-      }
-      if (action === 'REJECT') {
-        newStatus = TradeStatus.REJECTED_BY_B;
-        addNotification({ recipientId: t.initiatorId, title: 'Proposal Declined', message: `${target.name} declined your swap proposal.`, type: 'TRADE_UPDATE', tradeId: t.id });
-      }
-      if (action === 'APPROVE') {
-        newStatus = TradeStatus.APPROVED_BY_MANAGER;
-        setShifts(ps => ps.map(s => {
-          if (s.id === t.initiatorShiftId) return { ...s, employeeId: t.targetEmployeeId };
-          if (s.id === t.targetShiftId) return { ...s, employeeId: t.initiatorId };
-          return s;
-        }));
-        [t.initiatorId, t.targetEmployeeId].forEach(uid => {
-          addNotification({ recipientId: uid, title: 'Swap Fully Approved', message: `The shift swap between ${initiator.name} and ${target.name} has been approved.`, type: 'TRADE_UPDATE', tradeId: t.id });
-        });
-      }
-      if (action === 'DENY') {
-        newStatus = TradeStatus.REJECTED_BY_MANAGER;
-        [t.initiatorId, t.targetEmployeeId].forEach(uid => {
-          addNotification({ recipientId: uid, title: 'Swap Denied by Manager', message: `The manager has declined the swap request between ${initiator.name} and ${target.name}.`, type: 'TRADE_UPDATE', tradeId: t.id });
-        });
-      }
-      return { ...t, status: newStatus };
-    }));
+    let newStatus: TradeStatus;
+    switch (action) {
+      case 'ACCEPT': newStatus = TradeStatus.ACCEPTED_BY_B; break;
+      case 'REJECT': newStatus = TradeStatus.REJECTED_BY_B; break;
+      case 'APPROVE': newStatus = TradeStatus.APPROVED_BY_MANAGER; break;
+      case 'DENY': newStatus = TradeStatus.REJECTED_BY_MANAGER; break;
+    }
+
+    updateTradeStatusMutation.mutate({ id: tradeId, status: newStatus }, {
+      onSuccess: () => {
+        if (action === 'ACCEPT') {
+          addNotification({ recipientId: trade.initiatorId, title: 'Proposal Accepted', message: `${target.name} accepted your swap proposal. Pending manager approval.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+          employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
+            addNotification({ recipientId: mgr.id, title: 'Action Required: Swap Approval', message: `${initiator.name} and ${target.name} have agreed to swap shifts.`, type: 'MANAGER_ACTION', tradeId: trade.id });
+          });
+        }
+        if (action === 'REJECT') {
+          addNotification({ recipientId: trade.initiatorId, title: 'Proposal Declined', message: `${target.name} declined your swap proposal.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+        }
+        if (action === 'APPROVE') {
+          updateShiftMutation.mutate({ id: trade.initiatorShiftId, updates: { employeeId: trade.targetEmployeeId } });
+          updateShiftMutation.mutate({ id: trade.targetShiftId, updates: { employeeId: trade.initiatorId } });
+          [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
+            addNotification({ recipientId: uid, title: 'Swap Fully Approved', message: `The shift swap between ${initiator.name} and ${target.name} has been approved.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+          });
+        }
+        if (action === 'DENY') {
+          [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
+            addNotification({ recipientId: uid, title: 'Swap Denied by Manager', message: `The manager has declined the swap request between ${initiator.name} and ${target.name}.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+          });
+        }
+      },
+    });
   };
 
   const handleSaveNotes = (notes: string) => {
     if (!editingNotesShiftId) return;
-    setShifts(prev => prev.map(s => s.id === editingNotesShiftId ? { ...s, notes } : s));
-    setEditingNotesShiftId(null);
+    updateShiftMutation.mutate(
+      { id: editingNotesShiftId, updates: { notes } },
+      { onSuccess: () => setEditingNotesShiftId(null) }
+    );
   };
 
   const handleSetAvailability = (shiftId: string, status: AvailabilityStatus) => {
-    setShifts(prev => prev.map(s => s.id === shiftId ? { ...s, availabilityStatus: status } : s));
+    updateShiftMutation.mutate({ id: shiftId, updates: { availabilityStatus: status } });
   };
 
   const markNotificationAsRead = (id: string) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    markNotificationReadMutation.mutate(id);
   };
 
   const handleSubmitRTO = (e: React.FormEvent) => {
     e.preventDefault();
     if (!rtoForm.start || !rtoForm.end) return;
-    const newReq: TimeOffRequest = {
-      id: `rto-${Date.now()}`, employeeId: CURRENT_USER_ID, type: rtoForm.type,
-      startDate: rtoForm.start, endDate: rtoForm.end, reason: rtoForm.reason,
-      status: 'PENDING', timestamp: Date.now(),
-    };
-    setTimeOffRequests([newReq, ...timeOffRequests]);
-    setRtoForm({ type: 'PTO', start: '', end: '', reason: '' });
-    addNotification({ recipientId: CURRENT_USER_ID, title: 'RTO Submitted', message: `Your request for ${newReq.type} has been logged and is awaiting manager review.`, type: 'RTO_UPDATE' });
+    createTimeOffMutation.mutate(
+      {
+        employeeId: CURRENT_USER_ID, type: rtoForm.type,
+        startDate: rtoForm.start, endDate: rtoForm.end,
+        reason: rtoForm.reason, status: 'PENDING',
+      },
+      {
+        onSuccess: () => {
+          setRtoForm({ type: 'PTO', start: '', end: '', reason: '' });
+          addNotification({ recipientId: CURRENT_USER_ID, title: 'RTO Submitted', message: `Your request for ${rtoForm.type} has been logged and is awaiting manager review.`, type: 'RTO_UPDATE' });
+        },
+      }
+    );
   };
 
   const handleInitiatePickShift = (shiftId: string) => setConfirmingPickShiftId(shiftId);
@@ -473,16 +525,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!confirmingPickShiftId) return;
     const shift = freeShifts.find(s => s.id === confirmingPickShiftId);
     if (!shift) return;
-    setFreeShifts(prev => prev.filter(s => s.id !== confirmingPickShiftId));
-    setShifts(prev => [...prev, { ...shift, employeeId: CURRENT_USER_ID }]);
-    addNotification({ recipientId: CURRENT_USER_ID, title: 'Shift Picked Up', message: `You have successfully picked up the shift on ${shift.date}. It has been added to your personal manifest.`, type: 'TRADE_UPDATE' });
-    setConfirmingPickShiftId(null);
+    updateShiftMutation.mutate(
+      { id: confirmingPickShiftId, updates: { employeeId: CURRENT_USER_ID } },
+      {
+        onSuccess: () => {
+          addNotification({ recipientId: CURRENT_USER_ID, title: 'Shift Picked Up', message: `You have successfully picked up the shift on ${shift.date}. It has been added to your personal manifest.`, type: 'TRADE_UPDATE' });
+          setConfirmingPickShiftId(null);
+        },
+      }
+    );
   };
 
   const handleAssignPersonnel = (empId: string) => {
     if (!assigningShiftId) return;
-    setShifts(prev => prev.map(s => s.id === assigningShiftId ? { ...s, employeeId: empId } : s));
-    setAssigningShiftId(null);
+    updateShiftMutation.mutate(
+      { id: assigningShiftId, updates: { employeeId: empId } },
+      { onSuccess: () => setAssigningShiftId(null) }
+    );
   };
 
   const handleExportPersonal = () => {
@@ -508,6 +567,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ─── value ─── */
   const value: AppContextType = {
     shifts, employees, trades, notifications, swapConfig, setSwapConfig, freeShifts, timeOffRequests,
+    isDataLoading,
     currentUser, isManager, visibleDates, groupedEmployees, orderedGroupNames, coverageMetrics, departmentStats,
     viewMode, setViewMode, searchTerm, setSearchTerm,
     rtoForm, setRtoForm,

@@ -55,6 +55,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check for existing session on mount
     const initAuth = async () => {
       try {
+        // Dev bypass — skip Supabase Auth entirely
+        if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true') {
+          const devUserId = (import.meta.env.VITE_DEV_USER_ID as string) || 'lead-01';
+          const authUser = await fetchEmployeeProfile(devUserId, `${devUserId}@shiftmx.dev`);
+          setUser(authUser);
+          setIsLoading(false);
+          return;
+        }
+
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user) {
           const authUser = await fetchEmployeeProfile(session.user.id, session.user.email || '');
@@ -68,6 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     initAuth();
+
+    // Skip auth listener when using dev bypass
+    if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true') return;
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {

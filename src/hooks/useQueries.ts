@@ -5,7 +5,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as api from '../services/api';
 import type { Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification } from '../../types';
-import { useAuth } from '../contexts/AuthContext';
 
 // --- Query Keys ---
 export const queryKeys = {
@@ -122,12 +121,11 @@ export function useCreateTimeOffRequest() {
 
 // --- Notifications ---
 
-export function useNotifications() {
-  const { user } = useAuth();
+export function useNotifications(recipientId?: string) {
   return useQuery({
-    queryKey: queryKeys.notifications(user?.id || ''),
-    queryFn: () => api.fetchNotifications(user?.id || ''),
-    enabled: !!user?.id,
+    queryKey: queryKeys.notifications(recipientId || ''),
+    queryFn: () => api.fetchNotifications(recipientId || ''),
+    enabled: !!recipientId,
     staleTime: 10 * 1000,
     refetchInterval: 30 * 1000, // Poll every 30s
   });
