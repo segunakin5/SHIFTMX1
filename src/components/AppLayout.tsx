@@ -35,14 +35,14 @@ export default function AppLayout() {
 
   /* ─── navigation items ─── */
   const navItems = useMemo(() => [
-    ...(ctx.isManager ? [{ id: 'dashboard', icon: 'fa-chart-line', label: 'Management', color: 'bg-indigo-600' }] : []),
+    ...(ctx.isSupervisor ? [{ id: 'dashboard', icon: 'fa-chart-line', label: 'Management', color: 'bg-indigo-600' }] : []),
     { id: 'schedule', icon: 'fa-table-cells', label: 'Schedule', color: 'bg-indigo-600' },
     { id: 'rto', icon: 'fa-calendar-day', label: 'Request Time Off', color: 'bg-rose-600' },
     { id: 'pickx', icon: 'fa-plus-circle', label: 'Pick Free Shift', color: 'bg-emerald-600' },
     { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
     { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
-    ...(ctx.isManager ? [{ id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' }] : []),
-  ], [ctx.isManager]);
+    ...(ctx.isSupervisor ? [{ id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' }] : []),
+  ], [ctx.isSupervisor]);
 
   /* ─── context-menu support ─── */
   const activeShift = useMemo(
@@ -86,7 +86,7 @@ export default function AppLayout() {
       { label: 'Initiate Exchange', icon: 'fa-right-left', onClick: () => ctx.initiateTrade(ctx.contextMenu.shiftId!) },
       ...baseOptions,
     ];
-    if (ctx.isManager) {
+    if (ctx.isSupervisor) {
       opts.push({ label: 'Reassign Slot', icon: 'fa-user-pen', onClick: () => ctx.setAssigningShiftId(ctx.contextMenu.shiftId) });
     }
     return opts;
@@ -240,7 +240,7 @@ export default function AppLayout() {
       <PickConfirmModal
         shift={ctx.freeShifts.find(s => s.id === ctx.confirmingPickShiftId) || null}
         onConfirm={ctx.finalizePickShift}
-        onCancel={() => ctx.setAssigningShiftId(null)}
+        onCancel={() => ctx.setConfirmingPickShiftId(null)}
       />
       <ShiftAssignModal
         shift={ctx.shifts.find(s => s.id === ctx.assigningShiftId) || null}

@@ -28,13 +28,13 @@ export interface Shift {
   location: string;
   notes?: string;
   availabilityStatus?: AvailabilityStatus;
+  claimedBy?: string;
 }
 
 export interface SwapConfig {
   minLeadTimeHours: number;
   allowHolidaySwaps: boolean;
   allowCrossGroupSwaps: boolean;
-  requireLeadApproval: boolean;
   nonTradableLocations: string[];
 }
 
@@ -75,7 +75,7 @@ export interface Notification {
   recipientId: string;
   message: string;
   title: string;
-  type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE';
+  type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM';
   tradeId?: string;
   read: boolean;
   timestamp: number;

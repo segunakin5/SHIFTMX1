@@ -57,17 +57,14 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
+              <div className="flex items-center justify-between p-4 bg-indigo-50 rounded-xl border border-indigo-100">
                 <div>
-                  <p className="text-xs font-black text-slate-800 uppercase">Lead Approval Required</p>
-                  <p className="text-[9px] text-slate-400 font-bold uppercase">All swaps must be vetted by a Lead/Manager</p>
+                  <p className="text-xs font-black text-indigo-800 uppercase">Manager Approval Required</p>
+                  <p className="text-[9px] text-indigo-500 font-bold uppercase">All trades require manager/lead approval (enforced by SOP)</p>
                 </div>
-                <button
-                  onClick={() => setSwapConfig({ ...swapConfig, requireLeadApproval: !swapConfig.requireLeadApproval })}
-                  className={`w-12 h-6 rounded-full transition-all relative ${swapConfig.requireLeadApproval ? 'bg-indigo-600' : 'bg-slate-300'}`}
-                >
-                  <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${swapConfig.requireLeadApproval ? 'left-7' : 'left-1'}`}></div>
-                </button>
+                <div className="w-12 h-6 rounded-full bg-indigo-600 relative cursor-not-allowed">
+                  <div className="absolute top-1 left-7 w-4 h-4 bg-white rounded-full"></div>
+                </div>
               </div>
 
               <div>

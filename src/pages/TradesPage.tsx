@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useAppContext } from '../contexts/AppContext';
 import { CURRENT_USER_ID } from '../../constants';
 import { TradeStatus } from '../../types';
 
 export default function TradesPage() {
-  const { trades, shifts, isManager, handleTradeAction, getEmp } = useAppContext();
+  const { trades, shifts, isSupervisor, handleTradeAction, getEmp } = useAppContext();
+  const [denyingTradeId, setDenyingTradeId] = useState<string | null>(null);
+  const [denyReason, setDenyReason] = useState('');
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto pb-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -70,8 +73,31 @@ export default function TradesPage() {
                     <button onClick={() => handleTradeAction(t.id, 'ACCEPT')} className="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-100">Accept Swap</button>
                   </>
                 )}
-                {isManager && t.status === TradeStatus.ACCEPTED_BY_B && (
-                  <button onClick={() => handleTradeAction(t.id, 'APPROVE')} className="w-full py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-700 shadow-lg shadow-emerald-100">Approve & Synch</button>
+                {isSupervisor && t.status === TradeStatus.ACCEPTED_BY_B && (
+                  denyingTradeId === t.id ? (
+                    <div className="w-full space-y-2">
+                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Deny Reason (Required)</label>
+                      <textarea
+                        value={denyReason}
+                        onChange={e => setDenyReason(e.target.value)}
+                        placeholder="Explain why this trade is being denied..."
+                        className="w-full h-16 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 outline-none resize-none"
+                      />
+                      <div className="flex gap-2">
+                        <button onClick={() => { setDenyingTradeId(null); setDenyReason(''); }} className="flex-1 py-2 rounded-lg bg-white border border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:bg-slate-50">Cancel</button>
+                        <button
+                          disabled={!denyReason.trim()}
+                          onClick={() => { handleTradeAction(t.id, 'DENY', denyReason.trim()); setDenyingTradeId(null); setDenyReason(''); }}
+                          className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-white shadow-lg ${denyReason.trim() ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-100' : 'bg-slate-300 cursor-not-allowed shadow-none'}`}
+                        >Confirm Deny</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-full flex gap-2">
+                      <button onClick={() => setDenyingTradeId(t.id)} className="flex-1 py-2 rounded-lg bg-white border border-rose-200 text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50">Deny Trade</button>
+                      <button onClick={() => handleTradeAction(t.id, 'APPROVE')} className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-700 shadow-lg shadow-emerald-100">Approve & Synch</button>
+                    </div>
+                  )
                 )}
               </div>
             </div>

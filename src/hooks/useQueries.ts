@@ -119,6 +119,17 @@ export function useCreateTimeOffRequest() {
   });
 }
 
+export function useUpdateTimeOffStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'APPROVED' | 'DENIED' }) =>
+      api.updateTimeOffStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['timeOffRequests'] });
+    },
+  });
+}
+
 // --- Notifications ---
 
 export function useNotifications(recipientId?: string) {

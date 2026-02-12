@@ -42,6 +42,7 @@ function mapShift(row: DbRow): Shift {
     location: row.location,
     notes: row.notes || undefined,
     availabilityStatus: row.availability_status || undefined,
+    claimedBy: row.claimed_by || undefined,
   };
 }
 
@@ -89,7 +90,6 @@ function mapSwapConfig(row: DbRow): SwapConfig {
     minLeadTimeHours: row.min_lead_time_hours,
     allowHolidaySwaps: row.allow_holiday_swaps,
     allowCrossGroupSwaps: row.allow_cross_group_swaps,
-    requireLeadApproval: row.require_lead_approval,
     nonTradableLocations: row.non_tradable_locations,
   };
 }
@@ -143,6 +143,7 @@ export async function updateShift(id: string, updates: Partial<Shift>): Promise<
   if (updates.notes !== undefined) dbUpdates.notes = updates.notes;
   if (updates.availabilityStatus !== undefined) dbUpdates.availability_status = updates.availabilityStatus;
   if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.claimedBy !== undefined) dbUpdates.claimed_by = updates.claimedBy || null;
 
   const { data, error } = await supabase
     .from('shifts')
@@ -273,7 +274,6 @@ export async function fetchSwapConfig(department: string): Promise<SwapConfig> {
       minLeadTimeHours: 24,
       allowHolidaySwaps: false,
       allowCrossGroupSwaps: true,
-      requireLeadApproval: true,
       nonTradableLocations: ['On-Call'],
     };
   }
@@ -288,13 +288,25 @@ export async function updateSwapConfig(department: string, config: SwapConfig): 
       min_lead_time_hours: config.minLeadTimeHours,
       allow_holiday_swaps: config.allowHolidaySwaps,
       allow_cross_group_swaps: config.allowCrossGroupSwaps,
-      require_lead_approval: config.requireLeadApproval,
       non_tradable_locations: config.nonTradableLocations,
     })
     .select()
     .single();
   if (error) throw new Error(`Failed to update swap config: ${error.message}`);
   return mapSwapConfig(data);
+}
+
+// --- Time Off Status ---
+
+export async function updateTimeOffStatus(id: string, status: 'APPROVED' | 'DENIED'): Promise<TimeOffRequest> {
+  const { data, error } = await supabase
+    .from('time_off_requests')
+    .update({ status })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to update time-off request: ${error.message}`);
+  return mapTimeOffRequest(data);
 }
 
 // --- AI Analysis (via Supabase Edge Function) ---

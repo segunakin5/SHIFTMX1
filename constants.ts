@@ -23,6 +23,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
   // LEAD Group
   { id: 'lead-01', name: 'ESTRADA', role: 'LEAD', group: 'LEAD', status: 'FT', department: 'Radiology', avatar: 'https://i.pravatar.cc/150?u=est', skills: ['Management', 'X-Ray'] },
   { id: 'lead-02', name: 'SEPULVEDA', role: 'LEAD', group: 'LEAD', status: 'FT', department: 'Radiology', avatar: 'https://i.pravatar.cc/150?u=sep', skills: ['Management', 'X-Ray'] },
+  { id: 'mgr-01', name: 'THOMPSON', role: 'MANAGER', group: 'MANAGEMENT', status: 'FT', department: 'Radiology', avatar: 'https://i.pravatar.cc/150?u=thomp', skills: ['Management', 'Administration'] },
   
   // CI Group
   { id: 'ci-01', name: 'SALAZAR', role: 'CI', group: 'CI', status: 'FT', department: 'Radiology', avatar: 'https://i.pravatar.cc/150?u=sal', skills: ['X-Ray'] },

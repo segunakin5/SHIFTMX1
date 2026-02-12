@@ -13,7 +13,7 @@ import {
   useNotifications, useTimeOffRequests, useSwapConfig,
   useUpdateShift, useCreateTrade, useUpdateTradeStatus,
   useCreateTimeOffRequest, useCreateNotification, useMarkNotificationRead,
-  useUpdateSwapConfig,
+  useUpdateSwapConfig, useUpdateTimeOffStatus,
 } from '../hooks/useQueries';
 
 /* ── Exported types ────────────────────────────────────── */
@@ -57,7 +57,9 @@ export interface AppContextType {
 
   /* derived */
   currentUser: Employee;
-  isManager: boolean;
+  isManager: boolean;  // MANAGER role only (RTO/claim approval)
+  isLead: boolean;     // LEAD role only
+  isSupervisor: boolean; // MANAGER or LEAD (trade approval, dashboard, settings)
   visibleDates: Date[];
   groupedEmployees: Record<string, Employee[]>;
   orderedGroupNames: string[];
@@ -78,6 +80,7 @@ export interface AppContextType {
   editingNotesShiftId: string | null;
   setEditingNotesShiftId: Dispatch<SetStateAction<string | null>>;
   confirmingPickShiftId: string | null;
+  setConfirmingPickShiftId: Dispatch<SetStateAction<string | null>>;
   assigningShiftId: string | null;
   setAssigningShiftId: Dispatch<SetStateAction<string | null>>;
   proposingTrade: ProposingTradeState;
@@ -99,7 +102,7 @@ export interface AppContextType {
   handleRightClick: (e: React.MouseEvent, shiftId: string) => void;
   initiateTrade: (targetShiftId: string) => Promise<void>;
   confirmTrade: () => void;
-  handleTradeAction: (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY') => void;
+  handleTradeAction: (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY', reason?: string) => void;
   handleSaveNotes: (notes: string) => void;
   handleSetAvailability: (shiftId: string, status: AvailabilityStatus) => void;
   markNotificationAsRead: (id: string) => void;
@@ -110,6 +113,9 @@ export interface AppContextType {
   handleExportPersonal: () => void;
   handleExportFullCSV: () => void;
   handleExportSingleShift: (shiftId: string) => void;
+  handleRTOAction: (requestId: string, action: 'APPROVE' | 'DENY', reason?: string) => void;
+  handleClaimAction: (shiftId: string, action: 'APPROVE' | 'DENY') => void;
+  pendingClaims: Shift[];
 }
 
 /* ── Context + hook ────────────────────────────────────── */
@@ -128,7 +134,6 @@ const DEFAULT_SWAP_CONFIG: SwapConfig = {
   minLeadTimeHours: 24,
   allowHolidaySwaps: false,
   allowCrossGroupSwaps: true,
-  requireLeadApproval: true,
   nonTradableLocations: ['On-Call'],
 };
 
@@ -205,6 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createNotificationMutation = useCreateNotification();
   const markNotificationReadMutation = useMarkNotificationRead();
   const updateSwapConfigMutation = useUpdateSwapConfig();
+  const updateTimeOffStatusMutation = useUpdateTimeOffStatus();
 
   /* ─── resolved data ─── */
   const employees = useMemo(() =>
@@ -247,7 +253,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tradeAnalysis, setTradeAnalysis] = useState<{ status: string; reasoning: string } | undefined>();
   /* ─── derived ─── */
   const currentUser = useMemo(() => employees.find(e => e.id === CURRENT_USER_ID) ?? PLACEHOLDER_USER, [employees]);
-  const isManager = currentUser.role === 'MANAGER' || currentUser.role === 'LEAD';
+  const isManager = currentUser.role === 'MANAGER';
+  const isLead = currentUser.role === 'LEAD';
+  const isSupervisor = isManager || isLead;
 
   const visibleDates = useMemo(() => {
     const dates: Date[] = [];
@@ -273,7 +281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [employees, searchTerm]);
 
   const orderedGroupNames = useMemo(() => {
-    const defaultOrder = ['TRAVELER', 'STAFF', 'LEAD', 'CI', 'EVENING', 'NIGHTS', 'PER DIEM'];
+    const defaultOrder = ['TRAVELER', 'STAFF', 'LEAD', 'MANAGEMENT', 'CI', 'EVENING', 'NIGHTS', 'PER DIEM'];
     return Object.keys(groupedEmployees).sort((a, b) => {
       const idxA = defaultOrder.indexOf(a);
       const idxB = defaultOrder.indexOf(b);
@@ -305,6 +313,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const totalEmployees = employees.length;
     return { totalAssigned, openSlots, slVacCount, totalEmployees };
   }, [shifts, freeShifts, employees]);
+
+  const pendingClaims = useMemo(() =>
+    freeShifts.filter(s => s.claimedBy),
+    [freeShifts]
+  );
 
   /* ─── helpers ─── */
   const getEmp = (id: string) => employees.find(e => e.id === id);
@@ -446,7 +459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTradeAnalysis(undefined);
   };
 
-  const handleTradeAction = (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY') => {
+  const handleTradeAction = (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY', reason?: string) => {
     const trade = trades.find(t => t.id === tradeId);
     if (!trade) return;
     const initiator = getEmp(trade.initiatorId)!;
@@ -479,8 +492,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           });
         }
         if (action === 'DENY') {
+          const denyMsg = reason
+            ? `The manager has declined the swap request between ${initiator.name} and ${target.name}. Reason: ${reason}`
+            : `The manager has declined the swap request between ${initiator.name} and ${target.name}.`;
           [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
-            addNotification({ recipientId: uid, title: 'Swap Denied by Manager', message: `The manager has declined the swap request between ${initiator.name} and ${target.name}.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+            addNotification({ recipientId: uid, title: 'Swap Denied by Manager', message: denyMsg, type: 'TRADE_UPDATE', tradeId: trade.id });
           });
         }
       },
@@ -516,6 +532,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         onSuccess: () => {
           setRtoForm({ type: 'PTO', start: '', end: '', reason: '' });
           addNotification({ recipientId: CURRENT_USER_ID, title: 'RTO Submitted', message: `Your request for ${rtoForm.type} has been logged and is awaiting manager review.`, type: 'RTO_UPDATE' });
+          // Notify all managers about the new RTO request
+          employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
+            addNotification({ recipientId: mgr.id, title: 'New Time-Off Request', message: `${currentUser.name} has submitted a ${rtoForm.type} request (${rtoForm.start} to ${rtoForm.end}).`, type: 'MANAGER_ACTION' });
+          });
         },
       }
     );
@@ -527,11 +547,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!confirmingPickShiftId) return;
     const shift = freeShifts.find(s => s.id === confirmingPickShiftId);
     if (!shift) return;
+    // Create a pending claim instead of immediate assignment
     updateShiftMutation.mutate(
-      { id: confirmingPickShiftId, updates: { employeeId: CURRENT_USER_ID } },
+      { id: confirmingPickShiftId, updates: { claimedBy: CURRENT_USER_ID } },
       {
         onSuccess: () => {
-          addNotification({ recipientId: CURRENT_USER_ID, title: 'Shift Picked Up', message: `You have successfully picked up the shift on ${shift.date}. It has been added to your personal manifest.`, type: 'TRADE_UPDATE' });
+          addNotification({ recipientId: CURRENT_USER_ID, title: 'Shift Claim Submitted', message: `Your claim for the shift on ${shift.date} is pending manager approval.`, type: 'SHIFT_CLAIM' });
+          // Notify all managers about the pending claim
+          employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
+            addNotification({ recipientId: mgr.id, title: 'Shift Claim Pending', message: `${currentUser.name} has claimed the free shift on ${shift.date} (${shift.displayTime || shift.type}). Awaiting your approval.`, type: 'SHIFT_CLAIM' });
+          });
           setConfirmingPickShiftId(null);
         },
       }
@@ -566,14 +591,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
     downloadFile(generateICS([shift]), `Shift_${shift.date}_${shift.type}.ics`, 'text/calendar');
   };
 
+  const handleRTOAction = (requestId: string, action: 'APPROVE' | 'DENY', reason?: string) => {
+    const rto = timeOffRequests.find(r => r.id === requestId);
+    if (!rto) return;
+    const requester = getEmp(rto.employeeId);
+    const status = action === 'APPROVE' ? 'APPROVED' as const : 'DENIED' as const;
+    updateTimeOffStatusMutation.mutate({ id: requestId, status }, {
+      onSuccess: () => {
+        const msg = action === 'APPROVE'
+          ? `Your ${rto.type} request (${rto.startDate} to ${rto.endDate}) has been approved.`
+          : `Your ${rto.type} request (${rto.startDate} to ${rto.endDate}) has been denied.${reason ? ` Reason: ${reason}` : ''}`;
+        addNotification({ recipientId: rto.employeeId, title: `Time-Off ${action === 'APPROVE' ? 'Approved' : 'Denied'}`, message: msg, type: 'RTO_UPDATE' });
+        // If approved, mark shift dates with the appropriate status
+        if (action === 'APPROVE' && requester) {
+          const start = new Date(rto.startDate);
+          const end = new Date(rto.endDate);
+          for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+            const dateStr = d.toISOString().split('T')[0];
+            const shift = shifts.find(s => s.employeeId === rto.employeeId && s.date === dateStr);
+            if (shift) {
+              const shiftStatus = rto.type === 'SL' ? 'SL' as const : 'VAC' as const;
+              updateShiftMutation.mutate({ id: shift.id, updates: { status: shiftStatus } });
+            }
+          }
+        }
+      },
+    });
+  };
+
+  const handleClaimAction = (shiftId: string, action: 'APPROVE' | 'DENY') => {
+    const shift = freeShifts.find(s => s.id === shiftId);
+    if (!shift || !shift.claimedBy) return;
+    const claimant = getEmp(shift.claimedBy);
+    if (action === 'APPROVE') {
+      updateShiftMutation.mutate(
+        { id: shiftId, updates: { employeeId: shift.claimedBy, claimedBy: '' } },
+        {
+          onSuccess: () => {
+            addNotification({ recipientId: shift.claimedBy!, title: 'Shift Claim Approved', message: `Your claim for the shift on ${shift.date} has been approved. It is now on your roster.`, type: 'SHIFT_CLAIM' });
+          },
+        }
+      );
+    } else {
+      updateShiftMutation.mutate(
+        { id: shiftId, updates: { claimedBy: '' } },
+        {
+          onSuccess: () => {
+            addNotification({ recipientId: shift.claimedBy!, title: 'Shift Claim Denied', message: `Your claim for the shift on ${shift.date} (${shift.displayTime || shift.type}) has been denied by ${currentUser.name}.`, type: 'SHIFT_CLAIM' });
+          },
+        }
+      );
+    }
+    // Suppress unused variable warning — claimant used for potential future enhancements
+    void claimant;
+  };
+
   /* ─── value ─── */
   const value: AppContextType = {
     shifts, employees, trades, notifications, swapConfig, setSwapConfig, freeShifts, timeOffRequests,
     isDataLoading,
-    currentUser, isManager, visibleDates, groupedEmployees, orderedGroupNames, coverageMetrics, departmentStats,
+    currentUser, isManager, isLead, isSupervisor, visibleDates, groupedEmployees, orderedGroupNames, coverageMetrics, departmentStats,
     viewMode, setViewMode, searchTerm, setSearchTerm,
     rtoForm, setRtoForm,
-    editingNotesShiftId, setEditingNotesShiftId, confirmingPickShiftId,
+    editingNotesShiftId, setEditingNotesShiftId, confirmingPickShiftId, setConfirmingPickShiftId,
     assigningShiftId, setAssigningShiftId,
     proposingTrade, setProposingTrade, isAnalyzing, tradeAnalysis, setTradeAnalysis,
     contextMenu, setContextMenu,
@@ -582,6 +662,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     handleSaveNotes, handleSetAvailability, markNotificationAsRead, handleSubmitRTO,
     handleInitiatePickShift, finalizePickShift, handleAssignPersonnel,
     handleExportPersonal, handleExportFullCSV, handleExportSingleShift,
+    handleRTOAction, handleClaimAction, pendingClaims,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

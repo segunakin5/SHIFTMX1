@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useAppContext } from '../contexts/AppContext';
 import { CURRENT_USER_ID, DAYS } from '../../constants';
 
@@ -6,7 +7,15 @@ export default function DashboardPage() {
     shifts, employees, visibleDates,
     coverageMetrics, departmentStats,
     getStatusIcon, getShiftCellStyles, setAssigningShiftId,
+    pendingClaims, handleClaimAction, getEmp,
   } = useAppContext();
+
+  // GAP 12: Compute coverage index from actual data
+  const coverageIndex = useMemo(() => {
+    const total = departmentStats.totalAssigned + departmentStats.openSlots;
+    if (total === 0) return '0%';
+    return `${Math.round((departmentStats.totalAssigned / total) * 100)}%`;
+  }, [departmentStats]);
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -16,7 +25,7 @@ export default function DashboardPage() {
           { label: 'Active Roster', val: departmentStats.totalAssigned, icon: 'fa-users', color: 'text-indigo-600', bg: 'bg-indigo-50' },
           { label: 'Open Gaps', val: departmentStats.openSlots, icon: 'fa-triangle-exclamation', color: 'text-amber-600', bg: 'bg-amber-50' },
           { label: 'Absences (SL/VAC)', val: departmentStats.slVacCount, icon: 'fa-user-slash', color: 'text-rose-600', bg: 'bg-rose-50' },
-          { label: 'Coverage Index', val: '94%', icon: 'fa-chart-pie', color: 'text-emerald-600', bg: 'bg-emerald-50' },
+          { label: 'Coverage Index', val: coverageIndex, icon: 'fa-chart-pie', color: 'text-emerald-600', bg: 'bg-emerald-50' },
         ].map(stat => (
           <div key={stat.label} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-5 group hover:shadow-xl hover:-translate-y-1 transition-all">
             <div className={`w-14 h-14 rounded-2xl ${stat.bg} ${stat.color} flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform`}>
@@ -38,10 +47,6 @@ export default function DashboardPage() {
             <div>
               <h3 className="text-xl font-black uppercase tracking-tighter">Draft Manifest Control</h3>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Global department assignment grid</p>
-            </div>
-            <div className="flex gap-2">
-              <button className="px-4 py-2 bg-slate-800 text-xs font-black uppercase tracking-widest rounded-xl hover:bg-indigo-600 transition-colors">Auto-Fill Gaps</button>
-              <button className="px-4 py-2 bg-indigo-600 text-xs font-black uppercase tracking-widest rounded-xl shadow-lg shadow-indigo-900/40 hover:bg-indigo-700 transition-all">Publish Live</button>
             </div>
           </div>
 
@@ -163,6 +168,45 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Pending Shift Claims */}
+      {pendingClaims.length > 0 && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+          <div className="p-6 bg-emerald-900 text-white flex items-center gap-4">
+            <div className="w-12 h-12 bg-emerald-600 rounded-xl flex items-center justify-center text-xl shadow-lg">
+              <i className="fa-solid fa-hand-pointer"></i>
+            </div>
+            <div>
+              <h3 className="text-xl font-black uppercase tracking-tighter">Pending Shift Claims</h3>
+              <p className="text-[10px] text-emerald-300 font-bold uppercase tracking-widest">{pendingClaims.length} claim{pendingClaims.length !== 1 ? 's' : ''} awaiting approval</p>
+            </div>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {pendingClaims.map(shift => {
+              const claimant = shift.claimedBy ? getEmp(shift.claimedBy) : null;
+              return (
+                <div key={shift.id} className="p-6 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                  <div className="flex items-center gap-4">
+                    {claimant && <img src={claimant.avatar} className="w-10 h-10 rounded-lg border border-slate-100 shadow-sm" alt="" />}
+                    <div className="space-y-1">
+                      <p className="font-black text-sm text-slate-800 uppercase tracking-tight">{claimant?.name || 'Unknown'}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-600 text-[8px] font-black rounded uppercase tracking-tighter">{shift.type}</span>
+                        <span className="text-[10px] font-bold text-slate-400">{shift.date} — {shift.displayTime || 'TBD'}</span>
+                        <span className="text-[10px] font-bold text-slate-400">@ {shift.location}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => handleClaimAction(shift.id, 'DENY')} className="px-4 py-2 rounded-lg bg-white border border-rose-200 text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50">Deny</button>
+                    <button onClick={() => handleClaimAction(shift.id, 'APPROVE')} className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-700 shadow-lg shadow-emerald-100">Approve</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

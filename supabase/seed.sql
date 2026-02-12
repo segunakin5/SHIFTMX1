@@ -24,6 +24,8 @@ insert into employees (id, name, email, role, group_name, department, avatar_url
   -- LEAD Group
   ('lead-01',  'ESTRADA',      'estrada@shiftmx.dev',      'LEAD',     'LEAD',      'Radiology', 'https://i.pravatar.cc/150?u=est',    '{Management,X-Ray}', 'FT'),
   ('lead-02',  'SEPULVEDA',    'sepulveda@shiftmx.dev',    'LEAD',     'LEAD',      'Radiology', 'https://i.pravatar.cc/150?u=sep',    '{Management,X-Ray}', 'FT'),
+  -- MANAGER (Department Manager)
+  ('mgr-01',   'THOMPSON',     'thompson@shiftmx.dev',     'MANAGER',  'MANAGEMENT','Radiology', 'https://i.pravatar.cc/150?u=thomp',  '{Management,Administration}', 'FT'),
   -- CI Group
   ('ci-01',    'SALAZAR',      'salazar@shiftmx.dev',      'CI',       'CI',        'Radiology', 'https://i.pravatar.cc/150?u=sal',    '{X-Ray}', 'FT'),
   ('ci-02',    'CHAVEZ',       'chavez@shiftmx.dev',       'CI',       'CI',        'Radiology', 'https://i.pravatar.cc/150?u=cha',    '{X-Ray}', 'FT'),
@@ -42,8 +44,8 @@ values ('unassigned', 'UNASSIGNED', 'unassigned@shiftmx.dev', 'EMPLOYEE', 'SYSTE
 
 -- ─── SWAP CONFIG ────────────────────────────────────────────────────────────
 
-insert into swap_config (department, min_lead_time_hours, allow_holiday_swaps, allow_cross_group_swaps, require_lead_approval, non_tradable_locations)
-values ('Radiology', 24, false, true, true, '{On-Call}');
+insert into swap_config (department, min_lead_time_hours, allow_holiday_swaps, allow_cross_group_swaps, non_tradable_locations)
+values ('Radiology', 24, false, true, '{On-Call}');
 
 -- ─── SHIFTS ─────────────────────────────────────────────────────────────────
 -- Generate 6 weeks of shifts starting 2024-05-19, matching the original manifest.

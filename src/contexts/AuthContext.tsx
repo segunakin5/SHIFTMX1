@@ -12,7 +12,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  isManager: boolean;
+  isManager: boolean;     // MANAGER role only
+  isSupervisor: boolean;  // MANAGER or LEAD
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, employeeData: Partial<Employee>) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -127,10 +128,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const isManager = user?.employee.role === 'MANAGER' || user?.employee.role === 'LEAD';
+  const isManager = user?.employee.role === 'MANAGER';
+  const isSupervisor = user?.employee.role === 'MANAGER' || user?.employee.role === 'LEAD';
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, isManager, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, isManager, isSupervisor, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );

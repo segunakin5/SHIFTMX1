@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { AppProvider } from './src/contexts/AppContext';
+import { AppProvider, useAppContext } from './src/contexts/AppContext';
 import AppLayout from './src/components/AppLayout';
 import DashboardPage from './src/pages/DashboardPage';
 import SchedulePage from './src/pages/SchedulePage';
@@ -8,19 +8,26 @@ import NotificationsPage from './src/pages/NotificationsPage';
 import RTOPage from './src/pages/RTOPage';
 import PickXPage from './src/pages/PickXPage';
 import SettingsPage from './src/pages/SettingsPage';
+import AccessDeniedPage from './src/pages/AccessDeniedPage';
+
+/** Route guard: renders children only if the current user is a supervisor */
+function SupervisorRoute({ children }: { children: React.ReactNode }) {
+  const { isSupervisor } = useAppContext();
+  return isSupervisor ? <>{children}</> : <AccessDeniedPage />;
+}
 
 const App: React.FC = () => (
   <AppProvider>
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<Navigate to="schedule" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="dashboard" element={<SupervisorRoute><DashboardPage /></SupervisorRoute>} />
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="trades" element={<TradesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="rto" element={<RTOPage />} />
         <Route path="pickx" element={<PickXPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings" element={<SupervisorRoute><SettingsPage /></SupervisorRoute>} />
       </Route>
     </Routes>
   </AppProvider>
