@@ -16,17 +16,18 @@ jobs:
       VITE_SUPABASE_ANON_KEY: placeholder-key
       VITE_DEV_BYPASS_AUTH: 'true'
       VITE_DEV_USER_ID: lead-01
+      SUPABASE_BINARY_PATH: /dev/null
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint
         run: npm run lint
