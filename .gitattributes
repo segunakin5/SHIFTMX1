@@ -1,0 +1,14 @@
+# Normalize line endings to LF in the repo, auto-convert on checkout
+* text=auto eol=lf
+
+# Ensure shell scripts always have LF (critical for Linux CI)
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary

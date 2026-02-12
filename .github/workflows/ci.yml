@@ -11,6 +11,12 @@ jobs:
     name: Lint, Typecheck & Test
     runs-on: ubuntu-latest
 
+    env:
+      VITE_SUPABASE_URL: https://placeholder.supabase.co
+      VITE_SUPABASE_ANON_KEY: placeholder-key
+      VITE_DEV_BYPASS_AUTH: 'true'
+      VITE_DEV_USER_ID: lead-01
+
     steps:
       - uses: actions/checkout@v4
 
