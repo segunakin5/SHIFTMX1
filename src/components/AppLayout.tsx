@@ -41,7 +41,10 @@ export default function AppLayout() {
     { id: 'pickx', icon: 'fa-plus-circle', label: 'Pick Free Shift', color: 'bg-emerald-600' },
     { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
     { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
-    ...(ctx.isSupervisor ? [{ id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' }] : []),
+    ...(ctx.isSupervisor ? [
+      { id: 'import', icon: 'fa-file-import', label: 'Import', color: 'bg-cyan-700' },
+      { id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' },
+    ] : []),
   ], [ctx.isSupervisor]);
 
   /* ─── context-menu support ─── */

@@ -8,6 +8,7 @@ import NotificationsPage from './src/pages/NotificationsPage';
 import RTOPage from './src/pages/RTOPage';
 import PickXPage from './src/pages/PickXPage';
 import SettingsPage from './src/pages/SettingsPage';
+import ImportPage from './src/pages/ImportPage';
 import AccessDeniedPage from './src/pages/AccessDeniedPage';
 
 /** Route guard: renders children only if the current user is a supervisor */
@@ -28,6 +29,7 @@ const App: React.FC = () => (
         <Route path="rto" element={<RTOPage />} />
         <Route path="pickx" element={<PickXPage />} />
         <Route path="settings" element={<SupervisorRoute><SettingsPage /></SupervisorRoute>} />
+        <Route path="import" element={<SupervisorRoute><ImportPage /></SupervisorRoute>} />
       </Route>
     </Routes>
   </AppProvider>
