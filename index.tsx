@@ -10,6 +10,11 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 import './src/styles/app.css';
 
 // Lazy-loaded pages
+const LandingPage = lazy(() => import('./src/pages/LandingPage'));
+const PricingPage = lazy(() => import('./src/pages/PricingPage'));
+const SignupPage = lazy(() => import('./src/pages/SignupPage'));
+const CheckoutPage = lazy(() => import('./src/pages/CheckoutPage'));
+const OnboardingPage = lazy(() => import('./src/pages/OnboardingPage'));
 const LoginPage = lazy(() => import('./src/pages/LoginPage'));
 const App = lazy(() => import('./App'));
 
@@ -37,14 +42,16 @@ function AuthGate() {
   return (
     <Suspense fallback={<LoadingSpinner fullscreen />}>
       <Routes>
-        <Route
-          path="/login"
-          element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
-        />
-        <Route
-          path="/*"
-          element={isAuthenticated ? <App /> : <Navigate to="/login" replace />}
-        />
+        {/* Public routes — accessible without authentication */}
+        <Route path="/" element={isAuthenticated ? <Navigate to="/schedule" replace /> : <LandingPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/signup" element={isAuthenticated ? <Navigate to="/schedule" replace /> : <SignupPage />} />
+        <Route path="/login" element={isAuthenticated ? <Navigate to="/schedule" replace /> : <LoginPage />} />
+
+        {/* Auth-required routes */}
+        <Route path="/checkout" element={isAuthenticated ? <CheckoutPage /> : <Navigate to="/signup" replace />} />
+        <Route path="/onboarding" element={isAuthenticated ? <OnboardingPage /> : <Navigate to="/signup" replace />} />
+        <Route path="/*" element={isAuthenticated ? <App /> : <Navigate to="/login" replace />} />
       </Routes>
     </Suspense>
   );

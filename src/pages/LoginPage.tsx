@@ -25,7 +25,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-200">
-            <i className="fa-solid fa-hospital-user text-white text-2xl" aria-hidden="true" />
+            <i className="fa-solid fa-calendar-check text-white text-2xl" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tighter">
             ShiftMX <span className="text-indigo-600">Pro</span>
@@ -48,7 +48,7 @@ export default function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-              placeholder="you@hospital.org"
+              placeholder="you@company.com"
             />
           </div>
 
@@ -81,6 +81,11 @@ export default function LoginPage() {
           >
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
+
+          <p className="text-center text-sm text-slate-500 mt-4">
+            Don&apos;t have an account?{' '}
+            <a href="/signup" className="text-indigo-600 font-semibold hover:underline">Sign up free</a>
+          </p>
         </form>
       </div>
     </div>

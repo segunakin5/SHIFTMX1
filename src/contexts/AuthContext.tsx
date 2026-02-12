@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: employeeData.name || email.split('@')[0].toUpperCase(),
       role: employeeData.role || 'EMPLOYEE',
       group_name: employeeData.group || 'STAFF',
-      department: employeeData.department || 'Radiology',
+      department: employeeData.department || 'General',
       avatar_url: employeeData.avatar || null,
       skills: employeeData.skills || [],
       employment_status: employeeData.status || 'FT',
