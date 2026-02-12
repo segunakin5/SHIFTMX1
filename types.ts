@@ -29,6 +29,13 @@ export interface Shift {
   notes?: string;
   availabilityStatus?: AvailabilityStatus;
   claimedBy?: string;
+  // Interop fields for external scheduling systems
+  sourceSystem?: string;       // e.g. 'kronos', 'qgenda', 'csv', 'manual'
+  externalId?: string;         // ID from the source scheduling system
+  department?: string;         // Shift-level dept (may differ from employee dept)
+  payCode?: string;            // Pay code from source (REG, OT, HOL, etc.)
+  durationHours?: number;      // Duration when start/end not available
+  importedAt?: string;         // ISO timestamp of import
 }
 
 export interface SwapConfig {

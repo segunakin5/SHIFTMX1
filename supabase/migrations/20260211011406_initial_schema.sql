@@ -77,6 +77,13 @@ create table shifts (
   notes               text,
   availability_status availability_status not null default 'NONE',
   claimed_by          text references employees(id) on delete set null,
+  -- Interop columns for external scheduling system imports
+  source_system       text default 'manual',
+  external_id         text,
+  department          text,
+  pay_code            text,
+  duration_hours      numeric(4,2),
+  imported_at         timestamptz,
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
 );
@@ -84,6 +91,10 @@ create table shifts (
 create index idx_shifts_employee on shifts(employee_id);
 create index idx_shifts_date on shifts(date);
 create index idx_shifts_employee_date on shifts(employee_id, date);
+-- Dedup index: prevents same shift from being imported twice from same source
+create unique index idx_shifts_external
+  on shifts(source_system, external_id)
+  where external_id is not null;
 
 -- ─── TRADE REQUESTS ─────────────────────────────────────────────────────────
 

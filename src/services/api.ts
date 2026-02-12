@@ -43,6 +43,12 @@ function mapShift(row: DbRow): Shift {
     notes: row.notes || undefined,
     availabilityStatus: row.availability_status || undefined,
     claimedBy: row.claimed_by || undefined,
+    sourceSystem: row.source_system || undefined,
+    externalId: row.external_id || undefined,
+    department: row.department || undefined,
+    payCode: row.pay_code || undefined,
+    durationHours: row.duration_hours != null ? Number(row.duration_hours) : undefined,
+    importedAt: row.imported_at || undefined,
   };
 }
 

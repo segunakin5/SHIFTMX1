@@ -62,6 +62,13 @@ export interface Database {
           location: string;
           notes: string | null;
           availability_status: 'OPEN' | 'BUSY' | 'NONE';
+          claimed_by: string | null;
+          source_system: string | null;
+          external_id: string | null;
+          department: string | null;
+          pay_code: string | null;
+          duration_hours: number | null;
+          imported_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -78,6 +85,13 @@ export interface Database {
           location: string;
           notes?: string | null;
           availability_status: 'OPEN' | 'BUSY' | 'NONE';
+          claimed_by?: string | null;
+          source_system?: string | null;
+          external_id?: string | null;
+          department?: string | null;
+          pay_code?: string | null;
+          duration_hours?: number | null;
+          imported_at?: string | null;
         };
         Update: {
           id?: string;
@@ -92,6 +106,13 @@ export interface Database {
           location?: string;
           notes?: string | null;
           availability_status?: 'OPEN' | 'BUSY' | 'NONE';
+          claimed_by?: string | null;
+          source_system?: string | null;
+          external_id?: string | null;
+          department?: string | null;
+          pay_code?: string | null;
+          duration_hours?: number | null;
+          imported_at?: string | null;
         };
       };
       trade_requests: {
@@ -158,7 +179,7 @@ export interface Database {
           recipient_id: string;
           message: string;
           title: string;
-          type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE';
+          type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM';
           trade_id: string | null;
           read: boolean;
           created_at: string;
@@ -167,7 +188,7 @@ export interface Database {
           recipient_id: string;
           message: string;
           title: string;
-          type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE';
+          type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM';
           trade_id?: string | null;
           read: boolean;
         };
@@ -175,7 +196,7 @@ export interface Database {
           recipient_id?: string;
           message?: string;
           title?: string;
-          type?: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE';
+          type?: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM';
           trade_id?: string | null;
           read?: boolean;
         };
@@ -187,7 +208,6 @@ export interface Database {
           min_lead_time_hours: number;
           allow_holiday_swaps: boolean;
           allow_cross_group_swaps: boolean;
-          require_lead_approval: boolean;
           non_tradable_locations: string[];
           created_at: string;
           updated_at: string;
@@ -197,7 +217,6 @@ export interface Database {
           min_lead_time_hours: number;
           allow_holiday_swaps: boolean;
           allow_cross_group_swaps: boolean;
-          require_lead_approval: boolean;
           non_tradable_locations: string[];
         };
         Update: {
@@ -205,7 +224,6 @@ export interface Database {
           min_lead_time_hours?: number;
           allow_holiday_swaps?: boolean;
           allow_cross_group_swaps?: boolean;
-          require_lead_approval?: boolean;
           non_tradable_locations?: string[];
         };
       };
