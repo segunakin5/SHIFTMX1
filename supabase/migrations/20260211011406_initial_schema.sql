@@ -37,7 +37,7 @@ create type time_off_type as enum (
 create type request_status as enum ('PENDING', 'APPROVED', 'DENIED');
 
 create type notification_type as enum (
-  'TRADE_PROPOSAL', 'TRADE_UPDATE', 'MANAGER_ACTION', 'RTO_UPDATE'
+  'TRADE_PROPOSAL', 'TRADE_UPDATE', 'MANAGER_ACTION', 'RTO_UPDATE', 'SHIFT_CLAIM'
 );
 
 -- ─── EMPLOYEES ──────────────────────────────────────────────────────────────
@@ -76,6 +76,7 @@ create table shifts (
   location            text not null default 'Main Hospital',
   notes               text,
   availability_status availability_status not null default 'NONE',
+  claimed_by          text references employees(id) on delete set null,
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
 );
@@ -145,7 +146,6 @@ create table swap_config (
   min_lead_time_hours     integer not null default 24,
   allow_holiday_swaps     boolean not null default false,
   allow_cross_group_swaps boolean not null default true,
-  require_lead_approval   boolean not null default true,
   non_tradable_locations  text[] not null default '{On-Call}',
   created_at              timestamptz not null default now(),
   updated_at              timestamptz not null default now()

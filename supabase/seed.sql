@@ -48,7 +48,7 @@ insert into swap_config (department, min_lead_time_hours, allow_holiday_swaps, a
 values ('Radiology', 24, false, true, '{On-Call}');
 
 -- ─── SHIFTS ─────────────────────────────────────────────────────────────────
--- Generate 6 weeks of shifts starting 2024-05-19, matching the original manifest.
+-- Generate 6 weeks of shifts starting 2026-05-18, matching the original manifest.
 -- We use a PL/pgSQL block for procedural generation instead of 880+ INSERT lines.
 
 do $$
@@ -57,7 +57,7 @@ declare
   emp_idx integer := 0;
   shift_times text[] := array['7:30-4P', '8:30-5P', '9-5:30P', '10-6:30P', '3-11:30P', '4P-12:30A', '11-7:30A'];
   codes text[] := array['VSC', 'MPC', 'DTN/VMC', 'ELM/MJ', 'DTN'];
-  start_date date := '2024-05-19';
+  start_date date := '2026-05-18';
   current_date_ date;
   date_str text;
   shift_id text;
@@ -157,15 +157,15 @@ end $$;
 -- ─── SAMPLE FREE SHIFTS (unassigned) ────────────────────────────────────────
 
 insert into shifts (id, employee_id, date, display_time, code, type, location, availability_status) values
-  ('s-2024-05-20-free-1', 'unassigned', '2024-05-20', '7:30-4P',  'VSC', 'Day',     'Main Hospital', 'OPEN'),
-  ('s-2024-05-21-free-1', 'unassigned', '2024-05-21', '3-11:30P', 'MPC', 'Evening', 'Main Hospital', 'OPEN'),
-  ('s-2024-05-22-free-1', 'unassigned', '2024-05-22', '8:30-5P',  'DTN', 'Day',     'Main Hospital', 'OPEN'),
-  ('s-2024-05-24-free-1', 'unassigned', '2024-05-24', '11-7:30A', 'VSC', 'Night',   'Main Hospital', 'OPEN'),
-  ('s-2024-05-27-free-1', 'unassigned', '2024-05-27', '9-5:30P',  'MPC', 'Day',     'Main Hospital', 'OPEN');
+  ('s-2026-05-19-free-1', 'unassigned', '2026-05-19', '7:30-4P',  'VSC', 'Day',     'Main Hospital', 'OPEN'),
+  ('s-2026-05-20-free-1', 'unassigned', '2026-05-20', '3-11:30P', 'MPC', 'Evening', 'Main Hospital', 'OPEN'),
+  ('s-2026-05-21-free-1', 'unassigned', '2026-05-21', '8:30-5P',  'DTN', 'Day',     'Main Hospital', 'OPEN'),
+  ('s-2026-05-23-free-1', 'unassigned', '2026-05-23', '11-7:30A', 'VSC', 'Night',   'Main Hospital', 'OPEN'),
+  ('s-2026-05-26-free-1', 'unassigned', '2026-05-26', '9-5:30P',  'MPC', 'Day',     'Main Hospital', 'OPEN');
 
 -- ─── SAMPLE NOTIFICATIONS ───────────────────────────────────────────────────
 
 insert into notifications (recipient_id, title, message, type, read) values
-  ('lead-01', 'Trade Request', 'DELOIS has proposed a shift trade with BARELA for May 22.', 'TRADE_PROPOSAL', false),
-  ('lead-01', 'Coverage Alert', 'Evening shift on May 25 is below minimum staffing.', 'MANAGER_ACTION', false),
-  ('staff-01', 'Trade Approved', 'Your shift trade for May 23 has been approved by ESTRADA.', 'TRADE_UPDATE', true);
+  ('lead-01', 'Trade Request', 'DELOIS has proposed a shift trade with BARELA for May 21.', 'TRADE_PROPOSAL', false),
+  ('lead-01', 'Coverage Alert', 'Evening shift on May 24 is below minimum staffing.', 'MANAGER_ACTION', false),
+  ('staff-01', 'Trade Approved', 'Your shift trade for May 22 has been approved by ESTRADA.', 'TRADE_UPDATE', true);

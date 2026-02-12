@@ -39,7 +39,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
   { id: 'pd-02', name: 'SPECKERT', role: 'PER_DIEM', group: 'PER DIEM', status: 'PT', department: 'Radiology', avatar: 'https://i.pravatar.cc/150?u=spec', skills: ['X-Ray'] },
 ];
 
-export const MANIFEST_START_DATE = '2024-05-19';
+export const MANIFEST_START_DATE = '2026-05-18';
 
 const generateManifestShifts = (): Shift[] => {
   const shifts: Shift[] = [];
