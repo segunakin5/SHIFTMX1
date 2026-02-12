@@ -4,7 +4,7 @@
 
 # ShiftMX Pro — Smart Shift Exchange Management Suite
 
-> A comprehensive healthcare shift management platform with intelligent trade analysis, shift tracking, and workforce coordination.
+> An industry-agnostic shift management platform with intelligent trade analysis, shift tracking, and workforce coordination.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB.svg)](https://reactjs.org/)
@@ -14,7 +14,7 @@
 
 ## 📋 Overview
 
-ShiftMX Pro is a modern shift management system designed for healthcare organizations. It streamlines shift scheduling, employee coordination, time-off requests, and shift trades with AI-powered conflict detection and compliance monitoring.
+ShiftMX Pro is a modern shift management system designed for any team that needs to optimize schedule management. It streamlines shift scheduling, employee coordination, time-off requests, and shift trades with AI-powered conflict detection and compliance monitoring.
 
 ### Key Features
 
@@ -252,7 +252,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 ---
 
 <div align="center">
-  <strong>Built with ❤️ for healthcare professionals</strong>
+  <strong>Built with ❤️ for teams everywhere</strong>
   <br />
   <sub>Making shift management smarter, one swap at a time.</sub>
 </div>

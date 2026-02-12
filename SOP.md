@@ -1,8 +1,8 @@
 # ShiftMX — Standard Operating Procedures (SOP)
 
-> **Version**: 2.0  
+> **Version**: 2.1  
 > **Effective**: February 12, 2026  
-> **Department**: Radiology  
+> **Department**: _(any — ShiftMX is industry-agnostic)_  
 > **System**: ShiftMX — Smart Shift Exchange Platform
 
 ---
@@ -34,7 +34,7 @@ ShiftMX defines six employee roles. Roles determine what actions a user can perf
 |------|-------|------------------------|
 | **EMPLOYEE** | Own schedule | Work assigned shifts, request time off, propose trades, pick free shifts |
 | **TRAVELER** | Own schedule | Same as Employee; contract-based, typically fills short-term gaps |
-| **CI** | Own schedule | Same as Employee; clinical instructor with teaching duties |
+| **CI** | Own schedule | Same as Employee; instructor / mentor with teaching duties |
 | **PER_DIEM** | Own schedule | Same as Employee; part-time / on-call eligible |
 | **LEAD** | Department scheduling | Day-to-day shift operations — **approves/denies shift trades**, assigns personnel, configures trade governance |
 | **MANAGER** | Department HR & strategic | **Approves/denies time-off requests and free-shift claims**, all Lead capabilities as fallback |
@@ -395,7 +395,7 @@ The Import feature is the primary onboarding path for new departments — it bri
 | `group_name` | No | Defaults to `STAFF` |
 | `department` | No | Defaults to selected department |
 | `employment_status` | No | Defaults to `FT` |
-| `skills` | No | Comma-separated list; defaults to `X-Ray` |
+| `skills` | No | Comma-separated list; defaults to `General` |
 
 ### Schedule Required Fields
 
@@ -409,7 +409,7 @@ The Import feature is the primary onboarding path for new departments — it bri
 | `display_time` | No | Display format, e.g. `7:30-4P` |
 | `code` | No | Shift code (VSC, MPC, etc.) |
 | `type` | No | Morning / Day / Evening / Night / Special; defaults to `Day` |
-| `location` | No | Defaults to `Main Hospital` |
+| `location` | No | Defaults to `Main Site` |
 | `department` | No | Shift-level department/unit |
 | `pay_code` | No | Source pay code (REG, OT, HOL) |
 | `duration_hours` | No | Shift duration when times unavailable |
