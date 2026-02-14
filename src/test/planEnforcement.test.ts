@@ -165,7 +165,7 @@ describe('plan tier progression', () => {
     const proLimits = getPlanLimits('professional');
 
     // Every boolean feature that starter has, pro must also have
-    const boolKeys = Object.keys(starterLimits).filter(k => typeof (starterLimits as Record<string, unknown>)[k] === 'boolean') as FeatureKey[];
+    const boolKeys = Object.keys(starterLimits).filter(k => typeof (starterLimits as unknown as Record<string, unknown>)[k] === 'boolean') as FeatureKey[];
     boolKeys.forEach(key => {
       if (starterLimits[key]) {
         expect(proLimits[key]).toBe(true);
@@ -180,7 +180,7 @@ describe('plan tier progression', () => {
     const proLimits = getPlanLimits('professional');
     const entLimits = getPlanLimits('enterprise');
 
-    const boolKeys = Object.keys(proLimits).filter(k => typeof (proLimits as Record<string, unknown>)[k] === 'boolean') as FeatureKey[];
+    const boolKeys = Object.keys(proLimits).filter(k => typeof (proLimits as unknown as Record<string, unknown>)[k] === 'boolean') as FeatureKey[];
     boolKeys.forEach(key => {
       if (proLimits[key]) {
         expect(entLimits[key]).toBe(true);
