@@ -15,6 +15,7 @@ interface AuthContextValue {
   isManager: boolean;     // MANAGER role only
   isSupervisor: boolean;  // MANAGER or LEAD
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, employeeData: Partial<Employee>) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
@@ -85,7 +86,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session?.user) {
-        const authUser = await fetchEmployeeProfile(session.user.id, session.user.email || '');
+        let authUser = await fetchEmployeeProfile(session.user.id, session.user.email || '');
+
+        // If this is an OAuth user with no employee profile yet, auto-create one
+        if (!authUser && session.user.app_metadata?.provider !== 'email') {
+          const meta = session.user.user_metadata || {};
+          const displayName = (meta.full_name || meta.name || session.user.email?.split('@')[0] || 'User').toUpperCase();
+          await supabase.from('employees').insert({
+            id: session.user.id,
+            email: session.user.email,
+            name: displayName,
+            role: 'MANAGER',
+            group_name: 'STAFF',
+            department: 'General',
+            avatar_url: meta.avatar_url || null,
+            skills: [],
+            employment_status: 'FT',
+          });
+          authUser = await fetchEmployeeProfile(session.user.id, session.user.email || '');
+        }
+
         setUser(authUser);
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
@@ -97,6 +117,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error: error.message };
+    return { error: null };
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/dashboard`,
+        queryParams: { access_type: 'offline', prompt: 'consent' },
+      },
+    });
     if (error) return { error: error.message };
     return { error: null };
   }, []);
@@ -132,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isSupervisor = user?.employee.role === 'MANAGER' || user?.employee.role === 'LEAD';
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, isManager, isSupervisor, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, isManager, isSupervisor, signIn, signInWithGoogle, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );

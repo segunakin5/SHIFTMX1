@@ -30,7 +30,7 @@ export const TIERS: PricingTier[] = [
     features: [
       'Up to 15 team members',
       '1 department',
-      'Basic shift scheduling',
+      'Live schedule grid',
       'Shift trade requests',
       'Mobile-friendly interface',
       'Email notifications',
@@ -55,9 +55,12 @@ export const TIERS: PricingTier[] = [
       'CSV import & export',
       'Time-off management (RTO)',
       'Shift claiming & PickX',
-      'Advanced conflict detection',
+      'Pay-period trade enforcement',
+      'Auto-approve / hybrid automation',
       'Manager dashboard & analytics',
-      'Custom shift rules & governance',
+      'Full governance engine',
+      'Holiday shift signups',
+      'Manual override with audit trail',
       'Priority email & chat support',
     ],
   },
@@ -101,13 +104,12 @@ export interface ComparisonCategory {
 
 export const COMPARISON: ComparisonCategory[] = [
   {
-    name: 'Scheduling',
+    name: 'Schedule Management',
     features: [
-      { name: 'Shift scheduling', starter: true, professional: true, enterprise: true },
-      { name: 'Drag-and-drop editing', starter: true, professional: true, enterprise: true },
-      { name: 'Schedule templates', starter: false, professional: true, enterprise: true },
-      { name: 'Auto-scheduling', starter: false, professional: true, enterprise: true },
+      { name: 'Live schedule grid', starter: true, professional: true, enterprise: true },
+      { name: 'CSV schedule import', starter: false, professional: true, enterprise: true },
       { name: 'Multi-department support', starter: false, professional: true, enterprise: true },
+      { name: 'Schedule export', starter: false, professional: true, enterprise: true },
     ],
   },
   {
@@ -116,8 +118,11 @@ export const COMPARISON: ComparisonCategory[] = [
       { name: 'Shift trade requests', starter: true, professional: true, enterprise: true },
       { name: 'AI trade analysis', starter: false, professional: true, enterprise: true },
       { name: 'Shift claiming (PickX)', starter: false, professional: true, enterprise: true },
-      { name: 'Auto-coverage detection', starter: false, professional: true, enterprise: true },
-      { name: 'Trade governance rules', starter: false, professional: true, enterprise: true },
+      { name: 'Pay-period enforcement', starter: true, professional: true, enterprise: true },
+      { name: 'Auto-approve / hybrid mode', starter: false, professional: true, enterprise: true },
+      { name: 'Holiday shift signups', starter: false, professional: true, enterprise: true },
+      { name: 'Governance rule engine', starter: false, professional: true, enterprise: true },
+      { name: 'Manual override + audit trail', starter: false, professional: true, enterprise: true },
     ],
   },
   {
@@ -125,7 +130,6 @@ export const COMPARISON: ComparisonCategory[] = [
     features: [
       { name: 'Time-off requests', starter: true, professional: true, enterprise: true },
       { name: 'Manager dashboard', starter: false, professional: true, enterprise: true },
-      { name: 'CSV import & export', starter: false, professional: true, enterprise: true },
       { name: 'Team analytics', starter: false, professional: true, enterprise: true },
       { name: 'Audit logs', starter: false, professional: false, enterprise: true },
     ],

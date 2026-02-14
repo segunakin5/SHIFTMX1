@@ -35,12 +35,13 @@ export default function AppLayout() {
 
   /* ─── navigation items ─── */
   const navItems = useMemo(() => [
-    ...(ctx.isSupervisor ? [{ id: 'dashboard', icon: 'fa-chart-line', label: 'Management', color: 'bg-indigo-600' }] : []),
+    { id: 'dashboard', icon: 'fa-chart-line', label: 'Dashboard', color: 'bg-indigo-600' },
     { id: 'schedule', icon: 'fa-table-cells', label: 'Schedule', color: 'bg-indigo-600' },
     { id: 'rto', icon: 'fa-calendar-day', label: 'Request Time Off', color: 'bg-rose-600' },
     { id: 'pickx', icon: 'fa-plus-circle', label: 'Pick Free Shift', color: 'bg-emerald-600' },
     { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
     { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
+    { id: 'my-settings', icon: 'fa-bell', label: 'My Settings', color: 'bg-violet-600' },
     ...(ctx.isSupervisor ? [
       { id: 'import', icon: 'fa-file-import', label: 'Import', color: 'bg-cyan-700' },
       { id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' },
@@ -106,15 +107,15 @@ export default function AppLayout() {
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* ── Sidebar ── */}
       <aside className={`bg-slate-900 flex flex-col transition-all duration-300 ease-in-out border-r border-slate-800 shrink-0 ${isSidebarCollapsed ? 'w-20' : 'w-64'}`}>
-        <div className="p-6 flex items-center gap-4 border-b border-slate-800">
-          <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center shrink-0 shadow-lg shadow-indigo-900/50"><i className="fa-solid fa-hospital-user text-white text-xl"></i></div>
+        <button onClick={() => navigate('/dashboard')} className="p-6 flex items-center gap-4 border-b border-slate-800 w-full hover:bg-slate-800/50 transition-colors cursor-pointer">
+          <img src="/shiftmx.jpeg" alt="ShiftMX" className="h-12 w-12 rounded-xl object-cover shrink-0 ring-2 ring-indigo-500/40 shadow-lg shadow-indigo-500/20 transition-all duration-300 hover:shadow-[0_0_20px_rgba(99,102,241,0.5)] hover:ring-indigo-400/70 hover:scale-105" />
           {!isSidebarCollapsed && (
-            <div className="animate-in fade-in duration-500">
+            <div className="animate-in fade-in duration-500 text-left">
               <h1 className="text-lg font-black text-white tracking-tighter uppercase leading-none">ShiftMX <span className="text-indigo-400">Pro</span></h1>
               <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest mt-1">Management Suite</p>
             </div>
           )}
-        </div>
+        </button>
 
         <nav className="flex-1 py-6 px-3 space-y-1">
           {navItems.map(nav => (

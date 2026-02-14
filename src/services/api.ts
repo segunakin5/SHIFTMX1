@@ -6,7 +6,7 @@
  * below with imports from src/types/database.ts.
  */
 import { supabase } from '../lib/supabase';
-import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification } from '../../types';
+import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification, HolidaySignup } from '../../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Using `any` for Supabase row types until real types are generated.
@@ -97,6 +97,17 @@ function mapSwapConfig(row: DbRow): SwapConfig {
     allowHolidaySwaps: row.allow_holiday_swaps,
     allowCrossGroupSwaps: row.allow_cross_group_swaps,
     nonTradableLocations: row.non_tradable_locations,
+    tradeApprovalMode: row.trade_approval_mode || 'manual',
+    rtoApprovalMode: row.rto_approval_mode || 'manager_only',
+    payPeriodType: row.pay_period_type || 'biweekly',
+    payPeriodAnchor: row.pay_period_anchor || '2026-01-05',
+    allowSameDayTrades: row.allow_same_day_trades ?? false,
+    maxTradesPerPeriod: row.max_trades_per_period ?? 0,
+    minRestHours: row.min_rest_hours ?? 8,
+    maxHoursPerDay: row.max_hours_per_day ?? 16,
+    holidaySignupEnabled: row.holiday_signup_enabled ?? false,
+    holidaySignupDeadlineHours: row.holiday_signup_deadline_hours ?? 72,
+    blackoutDates: row.blackout_dates || [],
   };
 }
 
@@ -276,14 +287,77 @@ export async function fetchSwapConfig(department: string): Promise<SwapConfig> {
     .single();
   if (error) {
     // Return defaults if no config exists
-    return {
-      minLeadTimeHours: 24,
-      allowHolidaySwaps: false,
-      allowCrossGroupSwaps: true,
-      nonTradableLocations: ['On-Call'],
-    };
+    return DEFAULT_SWAP_CONFIG;
   }
   return mapSwapConfig(data);
+}
+
+export const DEFAULT_SWAP_CONFIG: SwapConfig = {
+  minLeadTimeHours: 24,
+  allowHolidaySwaps: false,
+  allowCrossGroupSwaps: true,
+  nonTradableLocations: ['On-Call'],
+  tradeApprovalMode: 'manual',
+  rtoApprovalMode: 'manager_only',
+  payPeriodType: 'biweekly',
+  payPeriodAnchor: '2026-01-05',
+  allowSameDayTrades: false,
+  maxTradesPerPeriod: 0,
+  minRestHours: 8,
+  maxHoursPerDay: 16,
+  holidaySignupEnabled: false,
+  holidaySignupDeadlineHours: 72,
+  blackoutDates: [],
+};
+
+// --- Holiday Signups ---
+
+export async function fetchHolidaySignups(shiftId?: string): Promise<HolidaySignup[]> {
+  let query = supabase.from('holiday_signups').select('*').order('priority_rank');
+  if (shiftId) query = query.eq('shift_id', shiftId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch holiday signups: ${error.message}`);
+  return (data || []).map((row: DbRow) => ({
+    id: row.id,
+    shiftId: row.shift_id,
+    employeeId: row.employee_id,
+    priorityRank: row.priority_rank,
+    status: row.status,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function createHolidaySignup(shiftId: string, employeeId: string): Promise<HolidaySignup> {
+  const { data, error } = await supabase
+    .from('holiday_signups')
+    .insert({ shift_id: shiftId, employee_id: employeeId })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to create holiday signup: ${error.message}`);
+  return { id: data.id, shiftId: data.shift_id, employeeId: data.employee_id, priorityRank: data.priority_rank, status: data.status, createdAt: data.created_at };
+}
+
+export async function updateHolidaySignup(id: string, status: 'ASSIGNED' | 'PASSED'): Promise<void> {
+  const { error } = await supabase
+    .from('holiday_signups')
+    .update({ status })
+    .eq('id', id);
+  if (error) throw new Error(`Failed to update holiday signup: ${error.message}`);
+}
+
+// --- Trade Overrides ---
+
+export async function createTradeOverride(override: { tradeId: string; overriddenBy: string; originalStatus: string; newStatus: string; reason: string }): Promise<void> {
+  const { error } = await supabase
+    .from('trade_overrides')
+    .insert({
+      trade_id: override.tradeId,
+      overridden_by: override.overriddenBy,
+      original_status: override.originalStatus,
+      new_status: override.newStatus,
+      reason: override.reason,
+    });
+  if (error) throw new Error(`Failed to create trade override: ${error.message}`);
 }
 
 export async function updateSwapConfig(department: string, config: SwapConfig): Promise<SwapConfig> {
@@ -295,6 +369,17 @@ export async function updateSwapConfig(department: string, config: SwapConfig): 
       allow_holiday_swaps: config.allowHolidaySwaps,
       allow_cross_group_swaps: config.allowCrossGroupSwaps,
       non_tradable_locations: config.nonTradableLocations,
+      trade_approval_mode: config.tradeApprovalMode,
+      rto_approval_mode: config.rtoApprovalMode,
+      pay_period_type: config.payPeriodType,
+      pay_period_anchor: config.payPeriodAnchor,
+      allow_same_day_trades: config.allowSameDayTrades,
+      max_trades_per_period: config.maxTradesPerPeriod,
+      min_rest_hours: config.minRestHours,
+      max_hours_per_day: config.maxHoursPerDay,
+      holiday_signup_enabled: config.holidaySignupEnabled,
+      holiday_signup_deadline_hours: config.holidaySignupDeadlineHours,
+      blackout_dates: config.blackoutDates,
     })
     .select()
     .single();
@@ -332,4 +417,102 @@ export async function analyzeTradeConflictViaApi(
   }
 
   return data as { status: string; reasoning: string };
+}
+
+// --- Org Provisioning ---
+
+export async function provisionOrg(orgName: string, planId: string): Promise<{ orgId: string; slug: string }> {
+  const { data, error } = await supabase.functions.invoke('provision-org', {
+    body: { orgName, planId },
+  });
+  if (error) throw new Error(`Failed to provision organization: ${error.message}`);
+  return data as { orgId: string; slug: string };
+}
+
+// --- Stripe Checkout ---
+
+export async function createCheckoutSession(
+  planId: string,
+  annual: boolean,
+  seats: number
+): Promise<{ url: string }> {
+  const { data, error } = await supabase.functions.invoke('create-checkout', {
+    body: { planId, annual, seats },
+  });
+  if (error) throw new Error(`Failed to create checkout session: ${error.message}`);
+  return data as { url: string };
+}
+
+// --- Billing Portal ---
+
+export async function openBillingPortal(): Promise<{ url: string }> {
+  const { data, error } = await supabase.functions.invoke('billing-portal');
+  if (error) throw new Error(`Failed to open billing portal: ${error.message}`);
+  return data as { url: string };
+}
+
+// --- Org Invitations ---
+
+export async function inviteMember(email: string, role: string = 'EMPLOYEE'): Promise<{ invitationId: string }> {
+  const { data, error } = await supabase.functions.invoke('invite-member', {
+    body: { email, role },
+  });
+  if (error) throw new Error(`Failed to send invitation: ${error.message}`);
+  return data as { invitationId: string };
+}
+
+export async function fetchInvitations(): Promise<Array<{
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  created_at: string;
+}>> {
+  const { data, error } = await supabase
+    .from('org_invitations')
+    .select('id, email, role, status, created_at')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Failed to fetch invitations: ${error.message}`);
+  return data || [];
+}
+
+// --- Server-side Notifications ---
+
+export async function sendServerNotification(
+  recipientId: string,
+  type: string,
+  title: string,
+  message: string,
+  tradeId?: string
+): Promise<void> {
+  const { error } = await supabase.functions.invoke('send-notification', {
+    body: { recipientId, type, title, message, tradeId },
+  });
+  if (error) {
+    console.warn('Failed to send server notification:', error.message);
+  }
+}
+
+// --- Audit Log ---
+
+/** Fire-and-forget audit log write. Never throws — warns on failure. */
+export async function writeAuditLog(entry: {
+  actorId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    const { error } = await supabase.from('audit_log').insert({
+      actor_id: entry.actorId,
+      action: entry.action,
+      entity_type: entry.entityType,
+      entity_id: entry.entityId,
+      details: entry.details ?? {},
+    });
+    if (error) console.warn('[audit_log] write failed:', error.message);
+  } catch (err) {
+    console.warn('[audit_log] unexpected error:', err);
+  }
 }

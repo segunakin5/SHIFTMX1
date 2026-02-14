@@ -11,11 +11,13 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAppContext } from '../contexts/AppContext';
 
 const STEP_LABELS = ['Team Setup', 'Import', 'Invite Team', 'Preferences', 'All Set!'];
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const { swapConfig, setSwapConfig } = useAppContext();
   const [step, setStep] = useState(0);
   const last = STEP_LABELS.length - 1;
 
@@ -27,12 +29,30 @@ export default function OnboardingPage() {
   // Step 3 state
   const [emails, setEmails] = useState(['']);
 
-  // Step 4 state
-  const [tradeApproval, setTradeApproval] = useState<'lead' | 'auto'>('lead');
-  const [rtoApproval, setRtoApproval] = useState<'manager' | 'lead'>('manager');
-  const [allowSameDay, setAllowSameDay] = useState(false);
+  // Step 4 state — initialized from live config
+  const [tradeApproval, setTradeApproval] = useState<'lead' | 'auto'>(
+    swapConfig.tradeApprovalMode === 'auto' || swapConfig.tradeApprovalMode === 'hybrid' ? 'auto' : 'lead'
+  );
+  const [rtoApproval, setRtoApproval] = useState<'manager' | 'lead'>(
+    swapConfig.rtoApprovalMode === 'lead_or_manager' ? 'lead' : 'manager'
+  );
+  const [allowSameDay, setAllowSameDay] = useState(swapConfig.allowSameDayTrades);
 
-  const next = () => setStep(s => Math.min(s + 1, last));
+  // Persist preferences when leaving step 4 (Preferences)
+  const persistPreferences = () => {
+    setSwapConfig(prev => ({
+      ...prev,
+      tradeApprovalMode: tradeApproval === 'auto' ? 'hybrid' : 'manual',
+      rtoApprovalMode: rtoApproval === 'lead' ? 'lead_or_manager' : 'manager_only',
+      allowSameDayTrades: allowSameDay,
+    }));
+  };
+
+  const next = () => {
+    // Persist preferences when moving past step 4
+    if (step === 3) persistPreferences();
+    setStep(s => Math.min(s + 1, last));
+  };
   const prev = () => setStep(s => Math.max(s - 1, 0));
   const skip = () => next();
   const goToApp = () => navigate('/schedule');

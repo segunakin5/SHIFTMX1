@@ -45,18 +45,18 @@ function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; 
 /* ═══════════════ Data ═══════════════ */
 
 const FEATURES = [
-  { icon: 'fa-calendar-days', title: 'Smart Scheduling', desc: 'Intuitive drag-and-drop scheduling with automatic conflict detection and coverage optimization.' },
-  { icon: 'fa-arrow-right-arrow-left', title: 'Instant Shift Trading', desc: 'AI-powered trade matching ensures every swap is compliant, covered, and approved in seconds.' },
-  { icon: 'fa-file-import', title: 'One-Click Import', desc: 'Import schedules from Kronos, UKG, QGenda, or any CSV — with auto-mapping and validation.' },
-  { icon: 'fa-umbrella-beach', title: 'Time-Off Management', desc: 'Streamlined PTO, FMLA, and leave requests with automatic coverage analysis and approval workflows.' },
-  { icon: 'fa-bell', title: 'Real-Time Alerts', desc: 'Instant notifications for trades, claims, approvals, and schedule changes — never miss a beat.' },
-  { icon: 'fa-chart-line', title: 'Manager Dashboard', desc: 'Workforce analytics, coverage gap detection, overtime tracking, and scheduling insights at a glance.' },
+  { icon: 'fa-table-cells', title: 'Live Schedule Grid', desc: 'Your entire team\'s schedule in one view — grouped by role, filterable by week or month, with real-time availability and status badges.' },
+  { icon: 'fa-arrow-right-arrow-left', title: 'Self-Service Shift Trading', desc: 'Employees propose trades, AI checks compliance against your rules, and compliant swaps auto-approve — no emails, no phone calls.' },
+  { icon: 'fa-gears', title: 'Configurable Governance', desc: 'Set pay-period boundaries, rest-hour minimums, blackout dates, trade caps, and approval automation — your rules, enforced automatically.' },
+  { icon: 'fa-umbrella-beach', title: 'Time-Off Management', desc: 'Streamlined PTO, FMLA, and leave requests with configurable approval chains and coverage analysis.' },
+  { icon: 'fa-bell', title: 'Real-Time Alerts', desc: 'Instant notifications for trades, claims, approvals, auto-dispositions, and schedule changes — never miss a beat.' },
+  { icon: 'fa-chart-line', title: 'Manager Dashboard', desc: 'Workforce analytics, coverage gap detection, override audit trail, and policy compliance metrics at a glance.' },
 ];
 
 const STEPS = [
-  { n: '01', icon: 'fa-cloud-arrow-up', title: 'Import Your Schedule', desc: 'Upload your existing schedule via CSV from any system, or create one from scratch in minutes.' },
-  { n: '02', icon: 'fa-user-plus', title: 'Invite Your Team', desc: 'Add managers, leads, and team members. Assign roles and departments with a few clicks.' },
-  { n: '03', icon: 'fa-wand-magic-sparkles', title: 'Let AI Optimize', desc: 'ShiftMX handles trade requests, conflict detection, and coverage analysis automatically.' },
+  { n: '01', icon: 'fa-cloud-arrow-up', title: 'Import Your Schedule', desc: 'Upload your existing schedule via CSV from Kronos, UKG, QGenda, or any system — with auto-mapping and validation.' },
+  { n: '02', icon: 'fa-gears', title: 'Configure Your Rules', desc: 'Set trade policies, pay periods, rest hours, blackout dates, and choose your approval mode — manual, hybrid, or fully automated.' },
+  { n: '03', icon: 'fa-wand-magic-sparkles', title: 'Let the Engine Work', desc: 'Your team trades shifts and requests leave self-service. Compliant requests auto-approve. Edge cases surface for your review.' },
 ];
 
 const TESTIMONIALS = [
@@ -96,9 +96,7 @@ function Navbar() {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-600/30">
-              <i className="fa-solid fa-calendar-check text-white text-sm" aria-hidden="true" />
-            </div>
+            <img src="/shiftmx.jpeg" alt="ShiftMX" className="h-10 w-10 rounded-xl object-cover ring-2 ring-white/30 shadow-lg transition-all duration-300 hover:shadow-[0_0_18px_rgba(99,102,241,0.5)] hover:ring-indigo-400/60 hover:scale-105" />
             <span className={`text-lg font-extrabold tracking-tight ${scrolled ? 'text-slate-900' : 'text-white'}`}>
               Shift<span className="text-indigo-500">MX</span>
             </span>
@@ -218,25 +216,24 @@ function Hero() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         {/* Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 mb-8">
-          <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-          <span className="text-sm text-indigo-300 font-medium">Now with AI-powered trade analysis</span>
+          <span className="text-sm text-indigo-300 font-medium">AI-vetted trades · Instant approvals · Zero phone calls</span>
         </div>
 
         {/* Headline */}
         <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.1] mb-6">
-          Shift Management
+          Stop Managing Shift Changes.
           <br />
           <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400 bg-clip-text text-transparent">
-            That Runs Itself
+            Just Approve Them.
           </span>
         </h1>
 
         {/* Subheadline */}
         <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-          Import your schedule. Invite your team. Let AI handle the rest.
+          Your team trades shifts, requests time off, and claims open slots
+          — all AI-vetted, all compliant.
           <br className="hidden md:block" />
-          ShiftMX automates shift trades, time-off approvals, and conflict
-          detection — for any team, any industry.
+          You get <span className="text-white font-semibold">10+ hours back every week.</span>
         </p>
 
         {/* CTAs */}
@@ -272,10 +269,10 @@ function StatsBar() {
         <Reveal>
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-6 md:p-8 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
             {[
-              { value: '50K+', label: 'Shifts Managed', icon: 'fa-calendar-check' },
-              { value: '500+', label: 'Teams Worldwide', icon: 'fa-users' },
-              { value: '99.9%', label: 'Platform Uptime', icon: 'fa-signal' },
-              { value: '4.9/5', label: 'Average Rating', icon: 'fa-star' },
+              { value: '80M+', label: 'U.S. Shift Workers', icon: 'fa-hard-hat' },
+              { value: '10hrs', label: 'Saved per Manager / Week', icon: 'fa-clock' },
+              { value: '$7.2B', label: 'Annual Scheduling Waste', icon: 'fa-chart-line' },
+              { value: '< 2min', label: 'Average Setup Time', icon: 'fa-bolt' },
             ].map(s => (
               <div key={s.label} className="text-center">
                 <i className={`fa-solid ${s.icon} text-indigo-600 text-lg mb-2`} />
@@ -556,7 +553,7 @@ function CTABanner() {
         <Reveal>
           <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Ready to optimize your schedule?</h2>
           <p className="text-lg text-indigo-200 mb-10 max-w-xl mx-auto">
-            Join 500+ teams who have transformed their shift management. Get started in under 5 minutes.
+            Built for the 80M+ shift workers in the U.S. alone. Get started in under 2 minutes — no credit card required.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link to="/signup" className="w-full sm:w-auto px-8 py-4 bg-white text-indigo-700 font-bold rounded-xl hover:bg-indigo-50 transition-all shadow-lg text-base">
@@ -589,9 +586,7 @@ function Footer() {
           {/* Brand */}
           <div className="col-span-2 md:col-span-1 mb-4 md:mb-0">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-                <i className="fa-solid fa-calendar-check text-white text-sm" />
-              </div>
+              <img src="/shiftmx.jpeg" alt="ShiftMX" className="h-10 w-10 rounded-xl object-cover ring-2 ring-indigo-500/30 shadow-lg transition-all duration-300 hover:shadow-[0_0_18px_rgba(99,102,241,0.5)] hover:ring-indigo-400/60 hover:scale-105" />
               <span className="text-lg font-extrabold text-white tracking-tight">
                 Shift<span className="text-indigo-400">MX</span>
               </span>

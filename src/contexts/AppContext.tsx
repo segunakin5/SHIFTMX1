@@ -7,7 +7,8 @@ import {
   type SwapConfig, type AvailabilityStatus, type TimeOffRequest, type TimeOffType
 } from '../../types';
 import { CURRENT_USER_ID, MANIFEST_START_DATE } from '../../constants';
-import { analyzeTradeConflict } from '../../services/geminiService';
+import { analyzeTradeConflictViaApi } from '../services/api';
+import { loadPreferences, getUpcomingReminders } from '../../services/notificationService';
 import {
   useEmployees, useShifts, useFreeShifts, useTrades,
   useNotifications, useTimeOffRequests, useSwapConfig,
@@ -102,7 +103,7 @@ export interface AppContextType {
   handleRightClick: (e: React.MouseEvent, shiftId: string) => void;
   initiateTrade: (targetShiftId: string) => Promise<void>;
   confirmTrade: () => void;
-  handleTradeAction: (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY', reason?: string) => void;
+  handleTradeAction: (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY' | 'OVERRIDE_APPROVE' | 'OVERRIDE_DENY', reason?: string) => void;
   handleSaveNotes: (notes: string) => void;
   handleSetAvailability: (shiftId: string, status: AvailabilityStatus) => void;
   markNotificationAsRead: (id: string) => void;
@@ -135,6 +136,17 @@ const DEFAULT_SWAP_CONFIG: SwapConfig = {
   allowHolidaySwaps: false,
   allowCrossGroupSwaps: true,
   nonTradableLocations: ['On-Call'],
+  tradeApprovalMode: 'manual',
+  rtoApprovalMode: 'manager_only',
+  payPeriodType: 'biweekly',
+  payPeriodAnchor: '2026-01-05',
+  allowSameDayTrades: false,
+  maxTradesPerPeriod: 0,
+  minRestHours: 8,
+  maxHoursPerDay: 16,
+  holidaySignupEnabled: false,
+  holidaySignupDeadlineHours: 72,
+  blackoutDates: [],
 };
 
 /* ── Private helpers (pure / side-effect-free) ─────────── */
@@ -233,6 +245,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLocalSwapConfig(prev => {
       const next = typeof action === 'function' ? action(prev) : action;
       updateSwapConfigMutation.mutate({ department: 'Radiology', config: next });
+      // Audit log — config change
+      import('../services/api').then(api => {
+        api.writeAuditLog({
+          actorId: CURRENT_USER_ID,
+          action: 'CONFIG_CHANGE',
+          entityType: 'swap_config',
+          entityId: 'Radiology',
+          details: { before: prev, after: next },
+        });
+      });
       return next;
     });
   }, [updateSwapConfigMutation]);
@@ -399,6 +421,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { valid: false, reason: `Requests must be made at least ${swapConfig.minLeadTimeHours} hours in advance.` };
     if (swapConfig.nonTradableLocations.includes(targetShift.location))
       return { valid: false, reason: `Shifts at ${targetShift.location} are currently designated as non-tradable.` };
+
+    // Same-day trade check
+    const today = new Date().toISOString().split('T')[0];
+    if (!swapConfig.allowSameDayTrades && (myShift.date === today || targetShift.date === today))
+      return { valid: false, reason: 'Same-day trades are not permitted per department policy.' };
+
+    // Blackout date check
+    if (swapConfig.blackoutDates.includes(myShift.date) || swapConfig.blackoutDates.includes(targetShift.date))
+      return { valid: false, reason: 'One of the shift dates falls on a blackout date — trades are frozen.' };
+
+    // Pay-period enforcement: both shifts must be in the same pay period
+    const getPayPeriodStart = (dateStr: string): string => {
+      const d = new Date(dateStr + 'T00:00:00');
+      const anchor = new Date(swapConfig.payPeriodAnchor + 'T00:00:00');
+      const diffDays = Math.floor((d.getTime() - anchor.getTime()) / 86400000);
+      const periodType = swapConfig.payPeriodType;
+
+      if (periodType === 'weekly') {
+        const elapsed = Math.floor(diffDays / 7);
+        return new Date(anchor.getTime() + elapsed * 7 * 86400000).toISOString().split('T')[0];
+      }
+      if (periodType === 'biweekly') {
+        const elapsed = Math.floor(diffDays / 14);
+        return new Date(anchor.getTime() + elapsed * 14 * 86400000).toISOString().split('T')[0];
+      }
+      if (periodType === 'semimonthly') {
+        return d.getDate() <= 15
+          ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+          : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-16`;
+      }
+      // monthly
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+    };
+
+    if (getPayPeriodStart(myShift.date) !== getPayPeriodStart(targetShift.date)) {
+      return { valid: false, reason: 'Trades must occur within the same pay period. These shifts fall in different pay periods.' };
+    }
+
     return { valid: true };
   };
 
@@ -427,7 +487,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!validation.valid) { alert(`Policy Restriction: ${validation.reason}`); return; }
     setProposingTrade({ targetShiftId, initiatorShiftId: myShift.id });
     setIsAnalyzing(true);
-    const analysis = await analyzeTradeConflict(currentUser, targetEmp, myShift, targetShift, shifts, swapConfig);
+    const analysis = await analyzeTradeConflictViaApi(CURRENT_USER_ID, targetEmp.id, myShift.id, targetShiftId);
     setTradeAnalysis(analysis);
     setIsAnalyzing(false);
   };
@@ -436,6 +496,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!proposingTrade.targetShiftId || !proposingTrade.initiatorShiftId) return;
     const targetShift = shifts.find(s => s.id === proposingTrade.targetShiftId)!;
     const initiatorShift = shifts.find(s => s.id === proposingTrade.initiatorShiftId)!;
+
+    // If the analysis returned AUTO_DENIED, block submission
+    const analysisResult = tradeAnalysis as { status: string; reasoning: string; autoDisposition?: string } | undefined;
+    if (analysisResult?.autoDisposition === 'AUTO_DENIED') {
+      alert(`Policy Violation — Trade Blocked:\n\n${analysisResult.reasoning}`);
+      setProposingTrade({ targetShiftId: null, initiatorShiftId: null });
+      setTradeAnalysis(undefined);
+      return;
+    }
+
     createTradeMutation.mutate(
       {
         initiatorId: CURRENT_USER_ID,
@@ -443,7 +513,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         targetShiftId: proposingTrade.targetShiftId,
         targetEmployeeId: targetShift.employeeId,
         status: TradeStatus.PROPOSED,
-        aiAnalysis: tradeAnalysis?.reasoning,
+        aiAnalysis: analysisResult?.reasoning,
       },
       {
         onSuccess: (trade) => {
@@ -459,7 +529,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTradeAnalysis(undefined);
   };
 
-  const handleTradeAction = (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY', reason?: string) => {
+  const handleTradeAction = (tradeId: string, action: 'ACCEPT' | 'REJECT' | 'APPROVE' | 'DENY' | 'OVERRIDE_APPROVE' | 'OVERRIDE_DENY', reason?: string) => {
     const trade = trades.find(t => t.id === tradeId);
     if (!trade) return;
     const initiator = getEmp(trade.initiatorId)!;
@@ -469,13 +539,65 @@ export function AppProvider({ children }: { children: ReactNode }) {
     switch (action) {
       case 'ACCEPT': newStatus = TradeStatus.ACCEPTED_BY_B; break;
       case 'REJECT': newStatus = TradeStatus.REJECTED_BY_B; break;
-      case 'APPROVE': newStatus = TradeStatus.APPROVED_BY_MANAGER; break;
-      case 'DENY': newStatus = TradeStatus.REJECTED_BY_MANAGER; break;
+      case 'APPROVE':
+      case 'OVERRIDE_APPROVE': newStatus = TradeStatus.APPROVED_BY_MANAGER; break;
+      case 'DENY':
+      case 'OVERRIDE_DENY': newStatus = TradeStatus.REJECTED_BY_MANAGER; break;
     }
+
+    // For overrides, log the override with audit trail
+    if (action === 'OVERRIDE_APPROVE' || action === 'OVERRIDE_DENY') {
+      import('../services/api').then(api => {
+        api.createTradeOverride({
+          tradeId: trade.id,
+          overriddenBy: CURRENT_USER_ID,
+          originalStatus: trade.status,
+          newStatus,
+          reason: reason || 'Managerial override — no reason provided.',
+        });
+      });
+    }
+
+    // Audit log
+    import('../services/api').then(api => {
+      api.writeAuditLog({
+        actorId: CURRENT_USER_ID,
+        action: `TRADE_${action}`,
+        entityType: 'trade',
+        entityId: trade.id,
+        details: { initiator: trade.initiatorId, target: trade.targetEmployeeId, initiatorShiftId: trade.initiatorShiftId, targetShiftId: trade.targetShiftId, reason },
+      });
+    });
 
     updateTradeStatusMutation.mutate({ id: tradeId, status: newStatus }, {
       onSuccess: () => {
         if (action === 'ACCEPT') {
+          // Check if auto-approve should fire
+          const approvalMode = swapConfig.tradeApprovalMode;
+          const analysisStatus = trade.aiAnalysis;
+          const isSafe = analysisStatus?.includes('SAFE') || analysisStatus?.includes('compliant');
+
+          if ((approvalMode === 'auto' && !analysisStatus?.includes('BLOCKED')) ||
+              (approvalMode === 'hybrid' && isSafe)) {
+            // Auto-approve: skip manager step
+            updateTradeStatusMutation.mutate({ id: tradeId, status: TradeStatus.AUTO_APPROVED }, {
+              onSuccess: () => {
+                // Execute the shift swap
+                updateShiftMutation.mutate({ id: trade.initiatorShiftId, updates: { employeeId: trade.targetEmployeeId } });
+                updateShiftMutation.mutate({ id: trade.targetShiftId, updates: { employeeId: trade.initiatorId } });
+                [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
+                  addNotification({ recipientId: uid, title: 'Swap Auto-Approved', message: `The shift swap between ${initiator.name} and ${target.name} has been automatically approved — all governance checks passed.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+                });
+                // Notify managers for awareness
+                employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
+                  addNotification({ recipientId: mgr.id, title: 'Trade Auto-Approved', message: `${initiator.name} ↔ ${target.name} swap was auto-approved per governance policy.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+                });
+              },
+            });
+            return; // Skip the normal ACCEPT notification flow
+          }
+
+          // Manual mode or warnings present — proceed to manual review
           addNotification({ recipientId: trade.initiatorId, title: 'Proposal Accepted', message: `${target.name} accepted your swap proposal. Pending manager approval.`, type: 'TRADE_UPDATE', tradeId: trade.id });
           employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
             addNotification({ recipientId: mgr.id, title: 'Action Required: Swap Approval', message: `${initiator.name} and ${target.name} have agreed to swap shifts.`, type: 'MANAGER_ACTION', tradeId: trade.id });
@@ -484,19 +606,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (action === 'REJECT') {
           addNotification({ recipientId: trade.initiatorId, title: 'Proposal Declined', message: `${target.name} declined your swap proposal.`, type: 'TRADE_UPDATE', tradeId: trade.id });
         }
-        if (action === 'APPROVE') {
+        if (action === 'APPROVE' || action === 'OVERRIDE_APPROVE') {
           updateShiftMutation.mutate({ id: trade.initiatorShiftId, updates: { employeeId: trade.targetEmployeeId } });
           updateShiftMutation.mutate({ id: trade.targetShiftId, updates: { employeeId: trade.initiatorId } });
+          const approveLabel = action === 'OVERRIDE_APPROVE' ? 'approved (manager override)' : 'approved';
           [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
-            addNotification({ recipientId: uid, title: 'Swap Fully Approved', message: `The shift swap between ${initiator.name} and ${target.name} has been approved.`, type: 'TRADE_UPDATE', tradeId: trade.id });
+            addNotification({ recipientId: uid, title: `Swap ${action === 'OVERRIDE_APPROVE' ? 'Override Approved' : 'Fully Approved'}`, message: `The shift swap between ${initiator.name} and ${target.name} has been ${approveLabel}.`, type: 'TRADE_UPDATE', tradeId: trade.id });
           });
         }
-        if (action === 'DENY') {
+        if (action === 'DENY' || action === 'OVERRIDE_DENY') {
+          const prefix = action === 'OVERRIDE_DENY' ? 'Manager override: ' : '';
           const denyMsg = reason
-            ? `The manager has declined the swap request between ${initiator.name} and ${target.name}. Reason: ${reason}`
-            : `The manager has declined the swap request between ${initiator.name} and ${target.name}.`;
+            ? `${prefix}The swap request between ${initiator.name} and ${target.name} has been denied. Reason: ${reason}`
+            : `${prefix}The swap request between ${initiator.name} and ${target.name} has been denied.`;
           [trade.initiatorId, trade.targetEmployeeId].forEach(uid => {
-            addNotification({ recipientId: uid, title: 'Swap Denied by Manager', message: denyMsg, type: 'TRADE_UPDATE', tradeId: trade.id });
+            addNotification({ recipientId: uid, title: action === 'OVERRIDE_DENY' ? 'Swap Denied (Override)' : 'Swap Denied by Manager', message: denyMsg, type: 'TRADE_UPDATE', tradeId: trade.id });
           });
         }
       },
@@ -557,6 +681,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
             addNotification({ recipientId: mgr.id, title: 'Shift Claim Pending', message: `${currentUser.name} has claimed the free shift on ${shift.date} (${shift.displayTime || shift.type}). Awaiting your approval.`, type: 'SHIFT_CLAIM' });
           });
+          // Audit log
+          import('../services/api').then(api => {
+            api.writeAuditLog({
+              actorId: CURRENT_USER_ID,
+              action: 'SHIFT_CLAIM',
+              entityType: 'shift',
+              entityId: shift.id,
+              details: { date: shift.date, type: shift.type, displayTime: shift.displayTime },
+            });
+          });
           setConfirmingPickShiftId(null);
         },
       }
@@ -567,7 +701,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!assigningShiftId) return;
     updateShiftMutation.mutate(
       { id: assigningShiftId, updates: { employeeId: empId } },
-      { onSuccess: () => setAssigningShiftId(null) }
+      {
+        onSuccess: () => {
+          // Audit log
+          import('../services/api').then(api => {
+            api.writeAuditLog({
+              actorId: CURRENT_USER_ID,
+              action: 'SHIFT_ASSIGN',
+              entityType: 'shift',
+              entityId: assigningShiftId,
+              details: { assignedTo: empId },
+            });
+          });
+          setAssigningShiftId(null);
+        },
+      }
     );
   };
 
@@ -595,7 +743,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const rto = timeOffRequests.find(r => r.id === requestId);
     if (!rto) return;
     const requester = getEmp(rto.employeeId);
+
+    // Enforce RTO approval mode
+    if (swapConfig.rtoApprovalMode === 'manager_only' && !isManager) {
+      alert('Only managers can approve time-off requests per department policy.');
+      return;
+    }
+    // 'lead_or_manager' — both leads and managers can approve (isSupervisor check)
+    if (!isSupervisor) {
+      alert('You do not have permission to approve time-off requests.');
+      return;
+    }
+
     const status = action === 'APPROVE' ? 'APPROVED' as const : 'DENIED' as const;
+    // Audit log
+    import('../services/api').then(api => {
+      api.writeAuditLog({
+        actorId: CURRENT_USER_ID,
+        action: `RTO_${action}`,
+        entityType: 'time_off_request',
+        entityId: requestId,
+        details: { employeeId: rto.employeeId, type: rto.type, startDate: rto.startDate, endDate: rto.endDate, reason },
+      });
+    });
     updateTimeOffStatusMutation.mutate({ id: requestId, status }, {
       onSuccess: () => {
         const msg = action === 'APPROVE'
@@ -623,6 +793,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const shift = freeShifts.find(s => s.id === shiftId);
     if (!shift || !shift.claimedBy) return;
     const claimant = getEmp(shift.claimedBy);
+    // Audit log
+    import('../services/api').then(api => {
+      api.writeAuditLog({
+        actorId: CURRENT_USER_ID,
+        action: `CLAIM_${action}`,
+        entityType: 'shift',
+        entityId: shiftId,
+        details: { claimant: shift.claimedBy, claimantName: claimant?.name, date: shift.date },
+      });
+    });
     if (action === 'APPROVE') {
       updateShiftMutation.mutate(
         { id: shiftId, updates: { employeeId: shift.claimedBy, claimedBy: '' } },
@@ -645,6 +825,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Suppress unused variable warning — claimant used for potential future enhancements
     void claimant;
   };
+
+  /* ─── Shift-reminder engine ─── */
+  useEffect(() => {
+    if (isDataLoading || !currentUser.id) return;
+    const check = () => {
+      const prefs = loadPreferences();
+      const reminders = getUpcomingReminders(shifts, CURRENT_USER_ID, prefs);
+      reminders.forEach(r => {
+        addNotification({
+          recipientId: CURRENT_USER_ID,
+          title: 'Shift Reminder',
+          message: r.message,
+          type: 'SHIFT_REMINDER',
+        });
+      });
+    };
+    check(); // run once immediately
+    const timer = setInterval(check, 5 * 60 * 1000); // re-check every 5 min
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDataLoading, currentUser.id, shifts]);
 
   /* ─── value ─── */
   const value: AppContextType = {

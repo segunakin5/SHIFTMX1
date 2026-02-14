@@ -38,11 +38,27 @@ export interface Shift {
   importedAt?: string;         // ISO timestamp of import
 }
 
+export type TradeApprovalMode = 'manual' | 'auto' | 'hybrid';
+export type RTOApprovalMode = 'manager_only' | 'lead_or_manager';
+export type PayPeriodType = 'weekly' | 'biweekly' | 'semimonthly' | 'monthly';
+
 export interface SwapConfig {
   minLeadTimeHours: number;
   allowHolidaySwaps: boolean;
   allowCrossGroupSwaps: boolean;
   nonTradableLocations: string[];
+  // Governance expansion
+  tradeApprovalMode: TradeApprovalMode;
+  rtoApprovalMode: RTOApprovalMode;
+  payPeriodType: PayPeriodType;
+  payPeriodAnchor: string;          // ISO date string
+  allowSameDayTrades: boolean;
+  maxTradesPerPeriod: number;       // 0 = unlimited
+  minRestHours: number;
+  maxHoursPerDay: number;
+  holidaySignupEnabled: boolean;
+  holidaySignupDeadlineHours: number;
+  blackoutDates: string[];          // ISO date strings
 }
 
 export enum TradeStatus {
@@ -50,7 +66,9 @@ export enum TradeStatus {
   ACCEPTED_BY_B = 'ACCEPTED_BY_B',
   REJECTED_BY_B = 'REJECTED_BY_B',
   APPROVED_BY_MANAGER = 'APPROVED_BY_MANAGER',
-  REJECTED_BY_MANAGER = 'REJECTED_BY_MANAGER'
+  REJECTED_BY_MANAGER = 'REJECTED_BY_MANAGER',
+  AUTO_APPROVED = 'AUTO_APPROVED',
+  AUTO_DENIED = 'AUTO_DENIED',
 }
 
 export interface TradeRequest {
@@ -62,6 +80,27 @@ export interface TradeRequest {
   status: TradeStatus;
   timestamp: number;
   aiAnalysis?: string;
+}
+
+export interface TradeOverride {
+  id: string;
+  tradeId: string;
+  overriddenBy: string;
+  originalStatus: string;
+  newStatus: string;
+  reason: string;
+  createdAt: string;
+}
+
+export type HolidaySignupStatus = 'PENDING' | 'ASSIGNED' | 'PASSED';
+
+export interface HolidaySignup {
+  id: string;
+  shiftId: string;
+  employeeId: string;
+  priorityRank: number;
+  status: HolidaySignupStatus;
+  createdAt: string;
 }
 
 export type TimeOffType = 'VACATION' | 'FMLA' | 'PTO' | 'UTO' | 'SL' | 'JURY_DUTY' | 'BEREAVEMENT';
@@ -82,8 +121,20 @@ export interface Notification {
   recipientId: string;
   message: string;
   title: string;
-  type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM';
+  type: 'TRADE_PROPOSAL' | 'TRADE_UPDATE' | 'MANAGER_ACTION' | 'RTO_UPDATE' | 'SHIFT_CLAIM' | 'SHIFT_REMINDER';
   tradeId?: string;
   read: boolean;
   timestamp: number;
+}
+
+export interface NotificationPreferences {
+  dailyShiftReminder: boolean;
+  reminderTiming: 'evening_before' | '2h_before' | '1h_before' | '30m_before';
+  tradeNotifications: boolean;
+  rtoNotifications: boolean;
+  shiftClaimNotifications: boolean;
+  scheduleChangeAlerts: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string; // HH:mm
+  quietHoursEnd: string;   // HH:mm
 }

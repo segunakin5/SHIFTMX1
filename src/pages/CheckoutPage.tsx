@@ -1,60 +1,45 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * ShiftMX — Checkout / Payment Page
  *
- * Displays the selected plan summary and a payment form.
- * In production, this would redirect to Stripe Checkout or embed Stripe
- * Elements. For now it presents the full checkout UI with a demo-mode
- * notice and Stripe integration instructions.
+ * Redirects to Stripe Checkout for payment.
+ * Displays plan summary + team size selector, then calls the
+ * `create-checkout` Edge Function which returns a Stripe session URL.
  *
- * Flow: User signs up → selects paid plan → lands here → pays → /onboarding
+ * Flow: User signs up → selects paid plan → lands here → Stripe → /onboarding
  * ───────────────────────────────────────────────────────────────────────────── */
 
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { TIERS } from '../lib/pricing';
+import { createCheckoutSession } from '../services/api';
 
 export default function CheckoutPage() {
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const planId = params.get('plan') || 'professional';
   const tier = TIERS.find(t => t.id === planId) || TIERS[1];
 
   const [teamSize, setTeamSize] = useState(10);
   const [annual, setAnnual] = useState(true);
   const [processing, setProcessing] = useState(false);
-  const [cardName, setCardName] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvc, setCvc] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const unitPrice = annual ? (tier.annualPrice ?? 0) : (tier.monthlyPrice ?? 0);
   const subtotal = unitPrice * teamSize;
   const annualTotal = annual ? subtotal * 12 : subtotal;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setProcessing(true);
+    setError(null);
 
-    // Simulate payment processing
-    // In production: create Stripe Checkout Session via your API,
-    // then redirect to `session.url` or confirm via Stripe Elements.
-    setTimeout(() => {
+    try {
+      const { url } = await createCheckoutSession(planId, annual, teamSize);
+      // Redirect to Stripe Checkout
+      window.location.href = url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start checkout. Please try again.');
       setProcessing(false);
-      navigate('/onboarding');
-    }, 2000);
-  };
-
-  // Format card number with spaces
-  const formatCard = (val: string) => {
-    const digits = val.replace(/\D/g, '').slice(0, 16);
-    return digits.replace(/(.{4})/g, '$1 ').trim();
-  };
-
-  // Format expiry as MM/YY
-  const formatExpiry = (val: string) => {
-    const digits = val.replace(/\D/g, '').slice(0, 4);
-    if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    return digits;
+    }
   };
 
   return (
@@ -82,86 +67,47 @@ export default function CheckoutPage() {
           <h1 className="text-2xl font-extrabold text-slate-900 text-center mb-2">Complete your subscription</h1>
           <p className="text-sm text-slate-500 text-center mb-10">14-day money-back guarantee · Cancel anytime</p>
 
-          {/* Demo notice */}
-          <div className="max-w-3xl mx-auto mb-8 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
-            <i className="fa-solid fa-flask text-amber-600 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-amber-800">Demo Mode</p>
-              <p className="text-xs text-amber-700 mt-0.5">
-                Payment processing is simulated. Connect <a href="https://stripe.com" target="_blank" rel="noopener noreferrer" className="underline">Stripe</a> to enable live payments.
-                Click &ldquo;Start Subscription&rdquo; to continue to onboarding.
-              </p>
+          {/* Error banner */}
+          {error && (
+            <div className="max-w-3xl mx-auto mb-8 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
+              <i className="fa-solid fa-circle-exclamation text-red-600 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-red-800">Payment Error</p>
+                <p className="text-xs text-red-700 mt-0.5">{error}</p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="max-w-3xl mx-auto grid md:grid-cols-5 gap-8">
-            {/* Payment form — 3 cols */}
+            {/* Payment info — 3 cols */}
             <form onSubmit={handleSubmit} className="md:col-span-3 space-y-6">
               <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-5">Payment Details</h2>
 
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="cardName" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Name on Card</label>
-                    <input
-                      id="cardName"
-                      type="text"
-                      required
-                      value={cardName}
-                      onChange={e => setCardName(e.target.value)}
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                      placeholder="Jane Smith"
-                    />
+                <div className="flex flex-col items-center text-center gap-4 py-6">
+                  <div className="w-16 h-16 rounded-full bg-indigo-50 flex items-center justify-center">
+                    <i className="fa-solid fa-credit-card text-indigo-600 text-xl" />
                   </div>
-
                   <div>
-                    <label htmlFor="cardNum" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Card Number</label>
-                    <div className="relative">
-                      <input
-                        id="cardNum"
-                        type="text"
-                        required
-                        value={cardNumber}
-                        onChange={e => setCardNumber(formatCard(e.target.value))}
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent pr-20"
-                        placeholder="4242 4242 4242 4242"
-                        maxLength={19}
-                      />
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1.5 text-slate-300">
-                        <i className="fa-brands fa-cc-visa text-lg" />
-                        <i className="fa-brands fa-cc-mastercard text-lg" />
-                        <i className="fa-brands fa-cc-amex text-lg" />
-                      </div>
-                    </div>
+                    <p className="text-sm font-bold text-slate-900 mb-1">Secure Payment via Stripe</p>
+                    <p className="text-xs text-slate-500 max-w-xs">
+                      You'll be redirected to Stripe's secure checkout page to enter your payment details.
+                      Your card information is never stored on our servers.
+                    </p>
                   </div>
+                  <div className="flex gap-2 text-slate-300">
+                    <i className="fa-brands fa-cc-visa text-2xl" />
+                    <i className="fa-brands fa-cc-mastercard text-2xl" />
+                    <i className="fa-brands fa-cc-amex text-2xl" />
+                    <i className="fa-brands fa-cc-discover text-2xl" />
+                  </div>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="exp" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Expiry</label>
-                      <input
-                        id="exp"
-                        type="text"
-                        required
-                        value={expiry}
-                        onChange={e => setExpiry(formatExpiry(e.target.value))}
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                        placeholder="MM/YY"
-                        maxLength={5}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="cvc" className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">CVC</label>
-                      <input
-                        id="cvc"
-                        type="text"
-                        required
-                        value={cvc}
-                        onChange={e => setCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                        placeholder="123"
-                        maxLength={4}
-                      />
-                    </div>
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3 text-xs text-emerald-700">
+                  <i className="fa-solid fa-shield-halved text-emerald-600" />
+                  <div>
+                    <span className="font-semibold">14-day free trial</span> — You won't be charged until your trial ends.
+                    Cancel anytime before that.
                   </div>
                 </div>
               </div>
@@ -173,10 +119,13 @@ export default function CheckoutPage() {
               >
                 {processing ? (
                   <span className="flex items-center justify-center gap-2">
-                    <i className="fa-solid fa-spinner fa-spin" /> Processing...
+                    <i className="fa-solid fa-spinner fa-spin" /> Redirecting to Stripe...
                   </span>
                 ) : (
-                  `Start Subscription · $${annual ? annualTotal : subtotal}/${annual ? 'year' : 'month'}`
+                  <>
+                    <i className="fa-solid fa-lock mr-2" />
+                    Continue to Payment · ${annual ? annualTotal : subtotal}/{annual ? 'year' : 'month'}
+                  </>
                 )}
               </button>
 
