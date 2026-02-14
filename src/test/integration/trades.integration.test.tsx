@@ -5,15 +5,11 @@
  * buttons based on role, deny reason flow, and empty state.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TradesPage from '../../pages/TradesPage';
 import { renderWithProviders } from './harness';
-import {
-  ALL_MOCK_EMPLOYEES, ALL_MOCK_SHIFTS,
-  MOCK_TRADE_PROPOSED, MOCK_TRADE_ACCEPTED,
-  MOCK_SWAP_CONFIG,
-} from '../mocks/fixtures';
+import '../mocks/fixtures';
 import { TradeStatus } from '../../../types';
 
 /* ── API mock ────────────────────────────────────────────────── */

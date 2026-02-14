@@ -4,7 +4,7 @@
  * Tests CSV parsing, auto-mapping, validation, roster/schedule import,
  * and localStorage mapping templates.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   autoMap,
   validateRow,

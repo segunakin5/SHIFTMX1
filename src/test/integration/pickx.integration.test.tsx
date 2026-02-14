@@ -9,11 +9,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PickXPage from '../../pages/PickXPage';
 import { renderWithProviders } from './harness';
-import {
-  ALL_MOCK_EMPLOYEES, ALL_MOCK_SHIFTS,
-  MOCK_FREE_SHIFT, MOCK_CLAIMED_SHIFT,
-  MOCK_SWAP_CONFIG,
-} from '../mocks/fixtures';
+import '../mocks/fixtures';
 
 /* ── API mock ────────────────────────────────────────────────── */
 

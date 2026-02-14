@@ -135,7 +135,7 @@ serve(async (req) => {
         // Don't fail the invitation — email is best-effort
       }
     } else {
-      console.log(`[DEV] Invitation email would be sent to ${email}: ${inviteUrl}`);
+      console.warn(`[DEV] Invitation email would be sent to ${email}: ${inviteUrl}`);
     }
 
     return json({ invitationId: invitation.id });

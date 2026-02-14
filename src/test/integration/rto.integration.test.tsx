@@ -9,10 +9,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RTOPage from '../../pages/RTOPage';
 import { renderWithProviders } from './harness';
-import {
-  ALL_MOCK_EMPLOYEES, ALL_MOCK_SHIFTS,
-  MOCK_RTO_PENDING, MOCK_SWAP_CONFIG,
-} from '../mocks/fixtures';
+import '../mocks/fixtures';
 
 /* ── API mock ────────────────────────────────────────────────── */
 

@@ -5,6 +5,7 @@
  * with mocked Supabase client.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { TradeStatus } from '../../types';
 import {
   DB_EMPLOYEE_ROW, DB_SHIFT_ROW, DB_TRADE_ROW,
   DB_NOTIFICATION_ROW, DB_TIMEOFF_ROW, DB_SWAP_CONFIG_ROW,
@@ -231,7 +232,7 @@ describe('createTrade', () => {
       targetShiftId: 'shift-evening-01',
       initiatorShiftId: 'shift-morning-01',
       targetEmployeeId: 'staff-02',
-      status: 'PROPOSED' as any,
+      status: 'PROPOSED' as TradeStatus,
     });
     expect(mockInsert).toHaveBeenCalled();
     const insertData = mockInsert.mock.calls[0][0];
@@ -243,7 +244,7 @@ describe('createTrade', () => {
 describe('updateTradeStatus', () => {
   it('updates trade status', async () => {
     mockResolve({ ...DB_TRADE_ROW, status: 'ACCEPTED_BY_B' });
-    const result = await api.updateTradeStatus('trade-01', 'ACCEPTED_BY_B' as any);
+    const result = await api.updateTradeStatus('trade-01', 'ACCEPTED_BY_B' as TradeStatus);
     expect(mockUpdate).toHaveBeenCalledWith({ status: 'ACCEPTED_BY_B' });
     expect(result.status).toBe('ACCEPTED_BY_B');
   });

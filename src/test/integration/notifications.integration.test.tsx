@@ -10,9 +10,7 @@ import userEvent from '@testing-library/user-event';
 import NotificationsPage from '../../pages/NotificationsPage';
 import { renderWithProviders } from './harness';
 import {
-  ALL_MOCK_EMPLOYEES, ALL_MOCK_SHIFTS,
-  MOCK_NOTIFICATION, MOCK_NOTIFICATION_READ,
-  MOCK_SWAP_CONFIG,
+  MOCK_NOTIFICATION,
 } from '../mocks/fixtures';
 
 /* ── API mock ────────────────────────────────────────────────── */

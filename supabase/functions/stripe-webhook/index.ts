@@ -76,7 +76,7 @@ serve(async (req) => {
       return errorResponse('Invalid signature', 400);
     }
 
-    console.log(`Stripe event: ${event.type} [${event.id}]`);
+    console.warn(`Stripe event: ${event.type} [${event.id}]`);
 
     // 2. Handle events
     switch (event.type) {
@@ -179,7 +179,7 @@ serve(async (req) => {
       }
 
       default:
-        console.log(`Unhandled event: ${event.type}`);
+        console.warn(`Unhandled event: ${event.type}`);
     }
 
     return json({ received: true });

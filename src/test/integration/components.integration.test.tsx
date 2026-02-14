@@ -14,7 +14,7 @@ import ShiftAssignModal from '../../../components/ShiftAssignModal';
 import TradeModal from '../../../components/TradeModal';
 import {
   MOCK_SHIFT_MORNING, MOCK_SHIFT_EVENING,
-  MOCK_EMPLOYEE_A, MOCK_EMPLOYEE_B, MOCK_LEAD,
+  MOCK_EMPLOYEE_A, MOCK_EMPLOYEE_B,
   ALL_MOCK_EMPLOYEES,
 } from '../mocks/fixtures';
 
