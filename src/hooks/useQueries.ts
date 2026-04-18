@@ -7,6 +7,7 @@ import * as api from '../services/api';
 import type { Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification,
   Equipment, ServiceRequest, ServiceRequestComment, Callout, OnCallAssignment,
   Meeting, BreakSchedule, EmployeeDeadline,
+  TimeLogEntry, TimeLogStatus,
   School, Student, StudentPairing, StudentCompetency,
   BulletinPost, BulletinReaction, BulletinComment,
   SocialReactionEmoji } from '../../types';
@@ -29,6 +30,7 @@ export const queryKeys = {
   meetings: (range?: { start: string; end: string }) => ['meetings', range] as const,
   meetingAttendees: (meetingId: string) => ['meetingAttendees', meetingId] as const,
   breakSchedules: (date: string) => ['breakSchedules', date] as const,
+  timeLog: (scope: string) => ['timeLog', scope] as const,
   deadlines: (employeeId?: string) => ['deadlines', employeeId] as const,
   schools: ['schools'] as const,
   students: (schoolId?: string) => ['students', schoolId] as const,
@@ -411,6 +413,41 @@ export function useDeleteBreakSchedule() {
   return useMutation({
     mutationFn: (id: string) => api.deleteBreakSchedule(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['breakSchedules'] }); },
+  });
+}
+
+// --- Time Log ---
+
+export function useTimeLog(opts?: { employeeId?: string; fromDate?: string; toDate?: string }) {
+  const scope = `${opts?.employeeId ?? 'all'}::${opts?.fromDate ?? ''}::${opts?.toDate ?? ''}`;
+  return useQuery({
+    queryKey: queryKeys.timeLog(scope),
+    queryFn: () => api.fetchTimeLog(opts),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCreateTimeLogEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (e: Omit<TimeLogEntry, 'id' | 'status' | 'createdAt'> & { status?: TimeLogStatus }) => api.createTimeLogEntry(e),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['timeLog'] }); },
+  });
+}
+
+export function useAcknowledgeTimeLogEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, acknowledgedBy }: { id: string; acknowledgedBy: string }) => api.acknowledgeTimeLogEntry(id, acknowledgedBy),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['timeLog'] }); },
+  });
+}
+
+export function useMarkTimeLogExported() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.markTimeLogExported(ids),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['timeLog'] }); },
   });
 }
 

@@ -14,7 +14,7 @@ import ImportPage from './src/pages/ImportPage';
 import AccessDeniedPage from './src/pages/AccessDeniedPage';
 import EquipmentPage from './src/pages/EquipmentPage';
 import MeetingsPage from './src/pages/MeetingsPage';
-import LunchBreaksPage from './src/pages/LunchBreaksPage';
+import TimeLogPage from './src/pages/TimeLogPage';
 import DeptSchoolPage from './src/pages/DeptSchoolPage';
 import BulletinPage from './src/pages/BulletinPage';
 import SocialLoungePage from './src/pages/SocialLoungePage';
@@ -41,7 +41,8 @@ const App: React.FC = () => (
           <Route path="bulletin" element={<BulletinPage />} />
           <Route path="lounge" element={<SocialLoungePage />} />
           <Route path="meetings" element={<MeetingsPage />} />
-          <Route path="breaks" element={<LunchBreaksPage />} />
+          <Route path="timelog" element={<TimeLogPage />} />
+          <Route path="breaks" element={<Navigate to="/timelog" replace />} />
           <Route path="school" element={<SupervisorRoute><DeptSchoolPage /></SupervisorRoute>} />
           <Route path="my-settings" element={<EmployeeSettingsPage />} />
           <Route path="settings" element={<SupervisorRoute><SettingsPage /></SupervisorRoute>} />

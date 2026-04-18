@@ -58,7 +58,7 @@ export default function AppLayout() {
       items.push({ id: 'meetings', icon: 'fa-users', label: 'Meetings', color: 'bg-purple-600' });
     }
     items.push(
-      { id: 'breaks', icon: 'fa-utensils', label: 'Lunches & Breaks', color: 'bg-orange-600' },
+      { id: 'timelog', icon: 'fa-clipboard-list', label: 'Time Log', color: 'bg-orange-600' },
       { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
       { id: 'my-settings', icon: 'fa-bell', label: 'My Settings', color: 'bg-violet-600' },
     );

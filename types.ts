@@ -372,6 +372,48 @@ export interface BreakSchedule {
   durationMinutes?: number;
 }
 
+/* ── Time Log (exception & post-hoc corrections) ─────────────
+ *  Complements UKG/Kronos — this is NOT the system of record for
+ *  payroll. It captures the edge cases that today are recorded on
+ *  paper: missed lunches, skipped breaks, and forgotten punches.
+ *  Supervisors acknowledge entries and export a CSV to hand off to
+ *  timekeeping for batch reconciliation.
+ * ---------------------------------------------------------------- */
+
+export type TimeLogKind =
+  | 'MISSED_LUNCH'
+  | 'MISSED_BREAK'
+  | 'MISSED_PUNCH_IN'
+  | 'MISSED_PUNCH_OUT'
+  | 'TIME_CORRECTION';
+
+export type TimeLogStatus = 'PENDING' | 'ACKNOWLEDGED' | 'EXPORTED';
+
+export interface TimeLogEntry {
+  id: string;
+  employeeId: string;
+  shiftId?: string;
+  /** ISO date of the shift the entry relates to (YYYY-MM-DD). */
+  date: string;
+  kind: TimeLogKind;
+  /** Actual clock time the employee claims (HH:MM). Required for
+   *  MISSED_PUNCH_IN, MISSED_PUNCH_OUT, TIME_CORRECTION. */
+  actualTime?: string;
+  /** Short reason chosen from a fixed list (e.g. "Patient care",
+   *  "Covering callout", "Forgot to clock"). */
+  reason: string;
+  /** Free-form detail. */
+  notes?: string;
+  status: TimeLogStatus;
+  /** Supervisor who acknowledged the entry. */
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  /** Set when included in a CSV export handed to timekeeping. */
+  exportedAt?: string;
+  createdAt: string;
+  createdBy: string;
+}
+
 /* ── Deadline Tracking ────────────────────────────────────── */
 
 export type DeadlineCategory =

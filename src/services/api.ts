@@ -13,7 +13,8 @@ import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notific
   BulletinPost, BulletinAck, BulletinReaction, BulletinComment,
   StockAlert, StockAlertSeverity, Modality,
   SocialRoom, SocialRoomType, SocialPost, SocialPostKind,
-  SocialReaction, SocialReactionEmoji, SocialMembership, SocialReport } from '../../types';
+  SocialReaction, SocialReactionEmoji, SocialMembership, SocialReport,
+  TimeLogEntry, TimeLogKind, TimeLogStatus } from '../../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Using `any` for Supabase row types until real types are generated.
@@ -868,6 +869,73 @@ export async function deleteBreakSchedule(id: string): Promise<void> {
   const { error } = await supabase.from('break_schedules').delete().eq('id', id);
   if (error) throw new Error(`Failed to delete break schedule: ${error.message}`);
 }
+
+// --- Time Log (exceptions & post-hoc corrections) ---
+
+function mapTimeLog(row: DbRow): TimeLogEntry {
+  return {
+    id: row.id,
+    employeeId: row.employee_id,
+    shiftId: row.shift_id || undefined,
+    date: row.date,
+    kind: row.kind as TimeLogKind,
+    actualTime: row.actual_time || undefined,
+    reason: row.reason,
+    notes: row.notes || undefined,
+    status: row.status as TimeLogStatus,
+    acknowledgedBy: row.acknowledged_by || undefined,
+    acknowledgedAt: row.acknowledged_at || undefined,
+    exportedAt: row.exported_at || undefined,
+    createdAt: row.created_at,
+    createdBy: row.created_by,
+  };
+}
+
+export async function fetchTimeLog(opts?: { employeeId?: string; fromDate?: string; toDate?: string }): Promise<TimeLogEntry[]> {
+  let q = supabase.from('time_log_entries').select('*').order('date', { ascending: false }).order('created_at', { ascending: false });
+  if (opts?.employeeId) q = q.eq('employee_id', opts.employeeId);
+  if (opts?.fromDate)   q = q.gte('date', opts.fromDate);
+  if (opts?.toDate)     q = q.lte('date', opts.toDate);
+  const { data, error } = await q;
+  if (error) throw new Error(`Failed to fetch time log: ${error.message}`);
+  return (data || []).map(mapTimeLog);
+}
+
+export async function createTimeLogEntry(e: Omit<TimeLogEntry, 'id' | 'status' | 'createdAt'> & { status?: TimeLogStatus }): Promise<TimeLogEntry> {
+  const { data, error } = await supabase.from('time_log_entries').insert({
+    employee_id: e.employeeId,
+    shift_id:    e.shiftId || null,
+    date:        e.date,
+    kind:        e.kind,
+    actual_time: e.actualTime || null,
+    reason:      e.reason,
+    notes:       e.notes || null,
+    status:      e.status || 'PENDING',
+    created_by:  e.createdBy,
+  }).select().single();
+  if (error) throw new Error(`Failed to create time log entry: ${error.message}`);
+  return mapTimeLog(data);
+}
+
+export async function acknowledgeTimeLogEntry(id: string, acknowledgedBy: string): Promise<TimeLogEntry> {
+  const { data, error } = await supabase.from('time_log_entries').update({
+    status: 'ACKNOWLEDGED',
+    acknowledged_by: acknowledgedBy,
+    acknowledged_at: new Date().toISOString(),
+  }).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to acknowledge time log entry: ${error.message}`);
+  return mapTimeLog(data);
+}
+
+export async function markTimeLogExported(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from('time_log_entries').update({
+    status: 'EXPORTED',
+    exported_at: new Date().toISOString(),
+  }).in('id', ids);
+  if (error) throw new Error(`Failed to mark time log exported: ${error.message}`);
+}
+
 
 // --- Deadlines ---
 
