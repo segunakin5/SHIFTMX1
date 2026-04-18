@@ -1,21 +1,22 @@
 -- =============================================================================
--- ShiftMX — Multi-Tenancy & Billing Schema
+-- ShiftMX â€” Multi-Tenancy & Billing Schema
 -- =============================================================================
 -- Adds organizations table, links all existing tables to org_id,
 -- adds billing/subscription tracking, and updates RLS for tenant isolation.
 -- =============================================================================
 
--- ─── PLAN TIERS ─────────────────────────────────────────────────────────────
+-- â”€â”€â”€ PLAN TIERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create type plan_tier as enum ('starter', 'professional', 'enterprise');
 create type subscription_status as enum (
   'trialing', 'active', 'past_due', 'canceled', 'unpaid'
 );
 
--- ─── ORGANIZATIONS ──────────────────────────────────────────────────────────
+-- Enable pgcrypto for gen_random_bytes (used in invitation tokens)
+create extension if not exists pgcrypto with schema extensions;
 
 create table organizations (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   name            text not null,
   slug            text not null unique,
   plan            plan_tier not null default 'starter',
@@ -32,10 +33,10 @@ create trigger set_organizations_updated_at
   before update on organizations
   for each row execute function update_updated_at_column();
 
--- ─── SUBSCRIPTIONS (Stripe-linked) ─────────────────────────────────────────
+-- â”€â”€â”€ SUBSCRIPTIONS (Stripe-linked) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table subscriptions (
-  id                    uuid primary key default uuid_generate_v4(),
+  id                    uuid primary key default gen_random_uuid(),
   org_id                uuid not null references organizations(id) on delete cascade unique,
   stripe_customer_id    text unique,
   stripe_subscription_id text unique,
@@ -58,18 +59,18 @@ create trigger set_subscriptions_updated_at
   before update on subscriptions
   for each row execute function update_updated_at_column();
 
--- ─── ORG INVITATIONS ────────────────────────────────────────────────────────
+-- â”€â”€â”€ ORG INVITATIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create type invite_status as enum ('pending', 'accepted', 'expired', 'revoked');
 
 create table org_invitations (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   org_id          uuid not null references organizations(id) on delete cascade,
   email           text not null,
   role            employee_role not null default 'EMPLOYEE',
   invited_by      text not null,  -- employee.id
   status          invite_status not null default 'pending',
-  token           text not null unique default encode(gen_random_bytes(32), 'hex'),
+  token           text not null unique default encode(extensions.gen_random_bytes(32), 'hex'),
   expires_at      timestamptz not null default (now() + interval '7 days'),
   created_at      timestamptz not null default now()
 );
@@ -78,7 +79,7 @@ create index idx_invitations_org on org_invitations(org_id);
 create index idx_invitations_email on org_invitations(email);
 create index idx_invitations_token on org_invitations(token);
 
--- ─── ADD org_id TO ALL EXISTING TABLES ──────────────────────────────────────
+-- â”€â”€â”€ ADD org_id TO ALL EXISTING TABLES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 alter table employees    add column org_id uuid references organizations(id) on delete cascade;
 alter table shifts       add column org_id uuid references organizations(id) on delete cascade;
@@ -94,7 +95,7 @@ create index idx_time_off_org on time_off_requests(org_id);
 create index idx_notifications_org on notifications(org_id);
 create index idx_swap_config_org on swap_config(org_id);
 
--- ─── HELPER: Get current user's org_id ──────────────────────────────────────
+-- â”€â”€â”€ HELPER: Get current user's org_id â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create or replace function public.current_org_id()
 returns uuid
@@ -107,7 +108,7 @@ as $$
   limit 1;
 $$;
 
--- ─── UPDATE RLS POLICIES (add org scoping) ──────────────────────────────────
+-- â”€â”€â”€ UPDATE RLS POLICIES (add org scoping) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 -- Drop old department-only policies and recreate with org scoping.
 -- We keep department scoping within an org for managers/leads.
@@ -268,7 +269,7 @@ create policy "swap_config_upsert_org"
     and org_id = public.current_org_id()
   );
 
--- ORGANIZATIONS — users can see their own org
+-- ORGANIZATIONS â€” users can see their own org
 alter table organizations enable row level security;
 
 create policy "org_select_own"
@@ -303,14 +304,14 @@ create policy "invitations_update_manager"
     and public.is_manager_or_lead()
   );
 
--- SUBSCRIPTIONS — only org owner can view
+-- SUBSCRIPTIONS â€” only org owner can view
 alter table subscriptions enable row level security;
 
 create policy "subscriptions_select_org"
   on subscriptions for select to authenticated
   using (org_id = public.current_org_id());
 
--- ─── PLAN LIMITS FUNCTION ───────────────────────────────────────────────────
+-- â”€â”€â”€ PLAN LIMITS FUNCTION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create or replace function public.check_member_limit()
 returns trigger

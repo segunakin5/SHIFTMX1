@@ -12,6 +12,12 @@ import SettingsPage from './src/pages/SettingsPage';
 import EmployeeSettingsPage from './src/pages/EmployeeSettingsPage';
 import ImportPage from './src/pages/ImportPage';
 import AccessDeniedPage from './src/pages/AccessDeniedPage';
+import EquipmentPage from './src/pages/EquipmentPage';
+import MeetingsPage from './src/pages/MeetingsPage';
+import LunchBreaksPage from './src/pages/LunchBreaksPage';
+import DeptSchoolPage from './src/pages/DeptSchoolPage';
+import BulletinPage from './src/pages/BulletinPage';
+import SocialLoungePage from './src/pages/SocialLoungePage';
 
 /** Route guard: renders children only if the current user is a supervisor */
 function SupervisorRoute({ children }: { children: React.ReactNode }) {
@@ -31,6 +37,12 @@ const App: React.FC = () => (
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="rto" element={<RTOPage />} />
           <Route path="pickx" element={<PickXPage />} />
+          <Route path="equipment" element={<EquipmentPage />} />
+          <Route path="bulletin" element={<BulletinPage />} />
+          <Route path="lounge" element={<SocialLoungePage />} />
+          <Route path="meetings" element={<MeetingsPage />} />
+          <Route path="breaks" element={<LunchBreaksPage />} />
+          <Route path="school" element={<SupervisorRoute><DeptSchoolPage /></SupervisorRoute>} />
           <Route path="my-settings" element={<EmployeeSettingsPage />} />
           <Route path="settings" element={<SupervisorRoute><SettingsPage /></SupervisorRoute>} />
           <Route path="import" element={<SupervisorRoute><ImportPage /></SupervisorRoute>} />

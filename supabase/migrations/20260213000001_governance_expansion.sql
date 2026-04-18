@@ -1,27 +1,27 @@
 -- =============================================================================
--- ShiftMX — Governance & Auto-Approval Expansion
+-- ShiftMX â€” Governance & Auto-Approval Expansion
 -- =============================================================================
 -- Expands swap_config into a full governance engine:
---   • Trade approval mode (manual / auto / hybrid)
---   • Time-off approval mode (manager_only / lead_or_manager)
---   • Pay-period enforcement (trades within same pay period only)
---   • Holiday shift signup policy
---   • Rest & overtime guardrails
---   • Manual override audit trail
+--   â€¢ Trade approval mode (manual / auto / hybrid)
+--   â€¢ Time-off approval mode (manager_only / lead_or_manager)
+--   â€¢ Pay-period enforcement (trades within same pay period only)
+--   â€¢ Holiday shift signup policy
+--   â€¢ Rest & overtime guardrails
+--   â€¢ Manual override audit trail
 -- =============================================================================
 
--- ─── New ENUM types ─────────────────────────────────────────────────────────
+-- â”€â”€â”€ New ENUM types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create type trade_approval_mode as enum ('manual', 'auto', 'hybrid');
 -- manual:  all trades require manager/lead approval
--- auto:    SAFE trades auto-approve, BLOCKED auto-deny, WARNING → manual
--- hybrid:  SAFE trades auto-approve, everything else → manual
+-- auto:    SAFE trades auto-approve, BLOCKED auto-deny, WARNING â†’ manual
+-- hybrid:  SAFE trades auto-approve, everything else â†’ manual
 
 create type rto_approval_mode as enum ('manager_only', 'lead_or_manager');
 
 create type pay_period_type as enum ('weekly', 'biweekly', 'semimonthly', 'monthly');
 
--- ─── Expand swap_config with governance columns ─────────────────────────────
+-- â”€â”€â”€ Expand swap_config with governance columns â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 alter table swap_config
   add column trade_approval_mode    trade_approval_mode not null default 'manual',
@@ -38,10 +38,10 @@ alter table swap_config
 
 -- max_trades_per_period = 0 means unlimited
 
--- ─── Trade overrides (audit trail for manual overrides) ─────────────────────
+-- â”€â”€â”€ Trade overrides (audit trail for manual overrides) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table trade_overrides (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   trade_id        uuid not null references trade_requests(id) on delete cascade,
   overridden_by   text not null references employees(id) on delete cascade,
   original_status text not null,
@@ -73,10 +73,10 @@ create policy "trade_overrides_insert_org"
     )
   );
 
--- ─── Holiday shift signups ─────────────────────────────────────────────────
+-- â”€â”€â”€ Holiday shift signups â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table holiday_signups (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   shift_id        text not null references shifts(id) on delete cascade,
   employee_id     text not null references employees(id) on delete cascade,
   priority_rank   integer not null default 0,
@@ -137,10 +137,10 @@ create policy "holiday_signups_update_org"
     )
   );
 
--- ─── Audit log (Enterprise feature) ────────────────────────────────────────
+-- â”€â”€â”€ Audit log (Enterprise feature) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table audit_log (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   org_id          uuid not null references organizations(id) on delete cascade,
   actor_id        text not null references employees(id) on delete cascade,
   action          text not null,
@@ -165,12 +165,12 @@ create policy "audit_log_insert_org"
   on audit_log for insert to authenticated
   with check (org_id = current_org_id());
 
--- ─── Add auto-approved status to trade_status enum ──────────────────────────
+-- â”€â”€â”€ Add auto-approved status to trade_status enum â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 alter type trade_status add value if not exists 'AUTO_APPROVED';
 alter type trade_status add value if not exists 'AUTO_DENIED';
 
--- ─── Helper: compute pay period boundaries ──────────────────────────────────
+-- â”€â”€â”€ Helper: compute pay period boundaries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create or replace function pay_period_bounds(
   p_date      date,
@@ -201,7 +201,7 @@ begin
       return next;
 
     when 'semimonthly' then
-      -- 1st–15th and 16th–end of month
+      -- 1stâ€“15th and 16thâ€“end of month
       if extract(day from p_date) <= 15 then
         period_start := date_trunc('month', p_date)::date;
         period_end   := (date_trunc('month', p_date) + interval '14 days')::date;

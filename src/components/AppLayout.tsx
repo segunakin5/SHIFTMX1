@@ -1,16 +1,18 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../contexts/AppContext';
-import { CURRENT_USER_ID } from '../../constants';
+import { useAuth } from '../contexts/AuthContext';
 import ContextMenu from '../../components/ContextMenu';
 import TradeModal from '../../components/TradeModal';
 import NoteModal from '../../components/NoteModal';
 import PickConfirmModal from '../../components/PickConfirmModal';
 import ShiftAssignModal from '../../components/ShiftAssignModal';
+import GiveAwayModal from '../../components/GiveAwayModal';
 import LoadingSpinner from './LoadingSpinner';
 
 export default function AppLayout() {
   const ctx = useAppContext();
+  const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -33,20 +35,42 @@ export default function AppLayout() {
   const activeTab = location.pathname.split('/').filter(Boolean).pop() || 'schedule';
   const isScheduleOrDashboard = activeTab === 'schedule' || activeTab === 'dashboard';
 
-  /* ─── navigation items ─── */
-  const navItems = useMemo(() => [
-    { id: 'dashboard', icon: 'fa-chart-line', label: 'Dashboard', color: 'bg-indigo-600' },
-    { id: 'schedule', icon: 'fa-table-cells', label: 'Schedule', color: 'bg-indigo-600' },
-    { id: 'rto', icon: 'fa-calendar-day', label: 'Request Time Off', color: 'bg-rose-600' },
-    { id: 'pickx', icon: 'fa-plus-circle', label: 'Pick Free Shift', color: 'bg-emerald-600' },
-    { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
-    { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
-    { id: 'my-settings', icon: 'fa-bell', label: 'My Settings', color: 'bg-violet-600' },
-    ...(ctx.isSupervisor ? [
-      { id: 'import', icon: 'fa-file-import', label: 'Import', color: 'bg-cyan-700' },
-      { id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' },
-    ] : []),
-  ], [ctx.isSupervisor]);
+  /* ─── navigation items (filtered by user feature preferences) ─── */
+  const navItems = useMemo(() => {
+    const prefs = ctx.featurePrefs;
+    const items: Array<{ id: string; icon: string; label: string; color: string }> = [
+      { id: 'dashboard', icon: 'fa-chart-line', label: 'Dashboard', color: 'bg-indigo-600' },
+      { id: 'schedule', icon: 'fa-table-cells', label: 'Schedule', color: 'bg-indigo-600' },
+      { id: 'rto', icon: 'fa-calendar-day', label: 'Request Time Off', color: 'bg-rose-600' },
+    ];
+    if (prefs.pickXAnnouncements) {
+      items.push({ id: 'pickx', icon: 'fa-plus-circle', label: 'PickX Command', color: 'bg-emerald-600' });
+    }
+    items.push(
+      { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
+      { id: 'equipment', icon: 'fa-x-ray', label: 'Equipment', color: 'bg-cyan-700' },
+      { id: 'bulletin', icon: 'fa-bullhorn', label: 'Bulletin Board', color: 'bg-amber-600' }, // required
+    );
+    if (prefs.socialLoungeEnabled) {
+      items.push({ id: 'lounge', icon: 'fa-mug-hot', label: 'Social Lounge', color: 'bg-teal-600' });
+    }
+    if (prefs.meetingInvitesEnabled) {
+      items.push({ id: 'meetings', icon: 'fa-users', label: 'Meetings', color: 'bg-purple-600' });
+    }
+    items.push(
+      { id: 'breaks', icon: 'fa-utensils', label: 'Lunches & Breaks', color: 'bg-orange-600' },
+      { id: 'notifications', icon: 'fa-bolt', label: 'Alerts', color: 'bg-indigo-600' },
+      { id: 'my-settings', icon: 'fa-bell', label: 'My Settings', color: 'bg-violet-600' },
+    );
+    if (ctx.isSupervisor) {
+      items.push(
+        { id: 'school', icon: 'fa-user-graduate', label: 'Clinical Education', color: 'bg-teal-600' },
+        { id: 'import', icon: 'fa-file-import', label: 'Import', color: 'bg-cyan-700' },
+        { id: 'settings', icon: 'fa-gears', label: 'Governance', color: 'bg-slate-700' },
+      );
+    }
+    return items;
+  }, [ctx.isSupervisor, ctx.featurePrefs]);
 
   /* ─── context-menu support ─── */
   const activeShift = useMemo(
@@ -73,18 +97,27 @@ export default function AppLayout() {
     if (!ctx.contextMenu.shiftId) return [];
     const shift = ctx.shifts.find(s => s.id === ctx.contextMenu.shiftId);
     if (!shift) return [];
-    const isMe = shift.employeeId === CURRENT_USER_ID;
+    const isMe = shift.employeeId === ctx.currentUser.id;
     const baseOptions = [
       { label: 'Export to Calendar', icon: 'fa-calendar-plus', onClick: () => ctx.handleExportSingleShift(shift.id) },
       { label: 'View Personnel Details', icon: 'fa-id-card', onClick: () => { /* TODO */ } },
     ];
     if (isMe) {
-      return [
+      const giveAwayEligible = ctx.swapConfig.allowGiveAways
+        && shift.status !== 'OFF' && shift.status !== 'VAC' && shift.status !== 'SL'
+        && shift.coverageKind !== 'GIVEAWAY';
+      const selfOptions = [
         { label: shift.availabilityStatus === 'OPEN' ? 'Remove Availability' : 'Mark Open for Trade', icon: 'fa-right-left', onClick: () => ctx.handleSetAvailability(shift.id, shift.availabilityStatus === 'OPEN' ? 'NONE' : 'OPEN') },
         { label: shift.availabilityStatus === 'BUSY' ? 'Make Tradable' : 'Mark as Unavailable', icon: 'fa-lock', onClick: () => ctx.handleSetAvailability(shift.id, shift.availabilityStatus === 'BUSY' ? 'NONE' : 'BUSY') },
+      ];
+      if (giveAwayEligible) {
+        selfOptions.push({ label: 'Give Away Shift', icon: 'fa-gift', onClick: () => ctx.handleInitiateGiveAway(shift.id) });
+      }
+      selfOptions.push(
         { label: 'Assign Status / Note', icon: 'fa-edit', onClick: () => ctx.setEditingNotesShiftId(ctx.contextMenu.shiftId) },
         ...baseOptions,
-      ];
+      );
+      return selfOptions;
     }
     const opts = [
       { label: 'Initiate Exchange', icon: 'fa-right-left', onClick: () => ctx.initiateTrade(ctx.contextMenu.shiftId!) },
@@ -96,7 +129,7 @@ export default function AppLayout() {
     return opts;
   };
 
-  const unreadCount = ctx.notifications.filter(n => !n.read && n.recipientId === CURRENT_USER_ID).length;
+  const unreadCount = ctx.notifications.filter(n => !n.read && n.recipientId === ctx.currentUser.id).length;
 
   /* ─── export wrappers (close dropdown after export) ─── */
   const onExportPersonal = () => { ctx.handleExportPersonal(); setIsExportDropdownOpen(false); };
@@ -161,6 +194,16 @@ export default function AppLayout() {
               </div>
             )}
           </div>
+          <button
+            onClick={async () => {
+              await signOut();
+              navigate('/login');
+            }}
+            className={`w-full flex items-center gap-4 px-4 py-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors ${isSidebarCollapsed ? 'justify-center' : ''}`}
+          >
+            <i className="fa-solid fa-right-from-bracket w-6 text-center" />
+            {!isSidebarCollapsed && <span className="text-[10px] font-black uppercase tracking-widest">Sign Out</span>}
+          </button>
         </div>
       </aside>
 
@@ -245,6 +288,12 @@ export default function AppLayout() {
         shift={ctx.freeShifts.find(s => s.id === ctx.confirmingPickShiftId) || null}
         onConfirm={ctx.finalizePickShift}
         onCancel={() => ctx.setConfirmingPickShiftId(null)}
+      />
+      <GiveAwayModal
+        shift={ctx.shifts.find(s => s.id === ctx.givingAwayShiftId) || null}
+        requireReason={ctx.swapConfig.requireReasonForGiveAway}
+        onConfirm={ctx.confirmGiveAway}
+        onCancel={() => ctx.setGivingAwayShiftId(null)}
       />
       <ShiftAssignModal
         shift={ctx.shifts.find(s => s.id === ctx.assigningShiftId) || null}

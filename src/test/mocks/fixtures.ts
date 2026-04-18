@@ -219,6 +219,16 @@ export const MOCK_SWAP_CONFIG: SwapConfig = {
   holidaySignupEnabled: false,
   holidaySignupDeadlineHours: 72,
   blackoutDates: [],
+  allowGiveAways: true,
+  giveAwayApprovalRequired: false,
+  giveAwayMinLeadHours: 24,
+  maxGiveAwaysPerPeriod: 0,
+  allowPartialCoverage: true,
+  partialShiftMinHours: 2,
+  lateArrivalGraceMinutes: 15,
+  requireReasonForGiveAway: false,
+  onCallAutoActivateAllowed: false,
+  calloutRequiresCoverage: true,
 };
 
 export const MOCK_SWAP_CONFIG_AUTO: SwapConfig = {

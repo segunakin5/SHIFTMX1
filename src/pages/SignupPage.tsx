@@ -41,6 +41,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,32 +49,45 @@ export default function SignupPage() {
     setError(null);
     setSubmitting(true);
 
-    const result = await signUp(email, password, {
-      name: name.toUpperCase(),
-      role: 'MANAGER',
-      group: 'STAFF',
-      department: orgName || 'General',
-    });
-
-    if (result.error) {
-      setError(result.error);
-      setSubmitting(false);
-      return;
-    }
-
-    // Provision the organization
     try {
-      await provisionOrg(orgName || 'My Team', selectedTier.id);
-    } catch (orgErr) {
-      console.warn('Org provisioning deferred:', orgErr);
-      // Non-fatal — org can be provisioned during onboarding
-    }
+      const result = await signUp(email, password, {
+        name: name.toUpperCase(),
+        role: 'MANAGER',
+        group: 'STAFF',
+        department: orgName || 'General',
+      });
 
-    // Route based on plan
-    if (selectedTier.monthlyPrice && selectedTier.monthlyPrice > 0) {
-      navigate(`/checkout?plan=${selectedTier.id}`);
-    } else {
-      navigate('/onboarding');
+      if (result.error) {
+        setError(result.error);
+        setSubmitting(false);
+        return;
+      }
+
+      // If email confirmation is required, show a confirmation message
+      if (result.confirmationRequired) {
+        setConfirmationSent(true);
+        setSubmitting(false);
+        return;
+      }
+
+      // Provision the organization (only when session is available)
+      try {
+        await provisionOrg(orgName || 'My Team', selectedTier.id);
+      } catch (orgErr) {
+        console.warn('Org provisioning deferred:', orgErr);
+        // Non-fatal — org can be provisioned during onboarding
+      }
+
+      // Route based on plan
+      if (selectedTier.monthlyPrice && selectedTier.monthlyPrice > 0) {
+        navigate(`/checkout?plan=${selectedTier.id}`);
+      } else {
+        navigate('/onboarding');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -97,6 +111,31 @@ export default function SignupPage() {
       {/* Form */}
       <main className="flex-1 flex items-center justify-center py-12 px-4">
         <div className="w-full max-w-md">
+
+          {/* Email confirmation sent */}
+          {confirmationSent ? (
+            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center space-y-4">
+              <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                <i className="fa-solid fa-envelope-circle-check text-green-600 text-2xl" />
+              </div>
+              <h2 className="text-xl font-extrabold text-slate-900">Check your email</h2>
+              <p className="text-sm text-slate-600">
+                We sent a confirmation link to <span className="font-semibold text-slate-800">{email}</span>.
+                Click the link to activate your account and get started.
+              </p>
+              <p className="text-xs text-slate-400">
+                Didn&apos;t receive it? Check your spam folder or{' '}
+                <button
+                  type="button"
+                  onClick={() => setConfirmationSent(false)}
+                  className="text-indigo-600 font-semibold hover:underline"
+                >
+                  try again
+                </button>.
+              </p>
+            </div>
+          ) : (
+          <>
           {/* Plan badge */}
           <div className="text-center mb-8">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-sm font-semibold text-indigo-700 mb-4">
@@ -255,6 +294,8 @@ export default function SignupPage() {
             <i className="fa-solid fa-lock mr-1" />
             256-bit encryption · SOC 2 aligned · GDPR ready
           </p>
+          </>
+          )}
         </div>
       </main>
     </div>

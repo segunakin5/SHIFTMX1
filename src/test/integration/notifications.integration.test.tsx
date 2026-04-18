@@ -31,6 +31,9 @@ vi.mock('../../services/api', async () => {
       { ...fixtures.MOCK_NOTIFICATION_READ, recipientId: 'lead-01' },
     ]),
     fetchSwapConfig: vi.fn().mockResolvedValue(fixtures.MOCK_SWAP_CONFIG),
+    fetchBulletinPosts: vi.fn().mockResolvedValue([]),
+    fetchSocialRooms: vi.fn().mockResolvedValue([]),
+    fetchSocialMemberships: vi.fn().mockResolvedValue([]),
     // mutations
     markNotificationRead: (...args: unknown[]) => mockMarkNotificationRead(...args),
     updateShift: vi.fn().mockResolvedValue({}),

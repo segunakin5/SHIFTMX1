@@ -4,17 +4,28 @@ import {
 } from 'react';
 import {
   type Employee, type Shift, type TradeRequest, TradeStatus, type Notification,
-  type SwapConfig, type AvailabilityStatus, type TimeOffRequest, type TimeOffType
+  type SwapConfig, type AvailabilityStatus, type TimeOffRequest, type TimeOffType,
+  type BulletinPost, type BulletinReaction,
+  type SocialRoom, type SocialMembership,
+  type FeaturePreferences,
+  type StockAlert,
 } from '../../types';
-import { CURRENT_USER_ID, MANIFEST_START_DATE } from '../../constants';
+import {
+  MANIFEST_START_DATE, MOCK_EMPLOYEES, MOCK_SHIFTS, MOCK_FREE_SHIFTS, MOCK_BULLETIN_POSTS,
+} from '../../constants';
+import { useAuth } from './AuthContext';
 import { analyzeTradeConflictViaApi } from '../services/api';
 import { loadPreferences, getUpcomingReminders } from '../../services/notificationService';
+import { loadFeaturePrefs, saveFeaturePrefs } from '../services/preferencesService';
 import {
   useEmployees, useShifts, useFreeShifts, useTrades,
   useNotifications, useTimeOffRequests, useSwapConfig,
   useUpdateShift, useCreateTrade, useUpdateTradeStatus,
   useCreateTimeOffRequest, useCreateNotification, useMarkNotificationRead,
   useUpdateSwapConfig, useUpdateTimeOffStatus,
+  useBulletinPosts, useCreateBulletinPost, useAckBulletinPost,
+  useToggleBulletinReaction, useArchiveBulletinPost, usePinBulletinPost,
+  useSocialRooms, useSocialMemberships, useJoinSocialRoom,
 } from '../hooks/useQueries';
 
 /* ── Exported types ────────────────────────────────────── */
@@ -84,6 +95,8 @@ export interface AppContextType {
   setConfirmingPickShiftId: Dispatch<SetStateAction<string | null>>;
   assigningShiftId: string | null;
   setAssigningShiftId: Dispatch<SetStateAction<string | null>>;
+  givingAwayShiftId: string | null;
+  setGivingAwayShiftId: Dispatch<SetStateAction<string | null>>;
   proposingTrade: ProposingTradeState;
   setProposingTrade: Dispatch<SetStateAction<ProposingTradeState>>;
   isAnalyzing: boolean;
@@ -110,6 +123,8 @@ export interface AppContextType {
   handleSubmitRTO: (e: React.FormEvent) => void;
   handleInitiatePickShift: (shiftId: string) => void;
   finalizePickShift: () => void;
+  handleInitiateGiveAway: (shiftId: string) => void;
+  confirmGiveAway: (reason: string) => void;
   handleAssignPersonnel: (empId: string) => void;
   handleExportPersonal: () => void;
   handleExportFullCSV: () => void;
@@ -117,6 +132,36 @@ export interface AppContextType {
   handleRTOAction: (requestId: string, action: 'APPROVE' | 'DENY', reason?: string) => void;
   handleClaimAction: (shiftId: string, action: 'APPROVE' | 'DENY') => void;
   pendingClaims: Shift[];
+
+  /* Bulletin Board */
+  bulletinPosts: BulletinPost[];
+  composingBulletin: boolean;
+  setComposingBulletin: Dispatch<SetStateAction<boolean>>;
+  viewingBulletinId: string | null;
+  setViewingBulletinId: Dispatch<SetStateAction<string | null>>;
+  publishBulletin: (draft: Omit<BulletinPost, 'id' | 'createdAt' | 'publishedAt' | 'status' | 'authorId' | 'authorRole' | 'acks' | 'reactions' | 'commentCount'>) => void;
+  ackBulletin: (postId: string) => void;
+  toggleBulletinReaction: (postId: string, emoji: BulletinReaction['emoji']) => void;
+  archiveBulletin: (postId: string) => void;
+  pinBulletin: (postId: string, pinUntilIso: string | null) => void;
+
+  /* Social Lounge
+   * Rooms + memberships come from Supabase via React Query; RLS enforces the
+   * "membership = visibility" rule. Per-room posts are fetched at the page
+   * level via useSocialPosts(roomId) — avoids a flat cache of every room's
+   * content and keeps chat fetches room-scoped. */
+  socialRooms: SocialRoom[];
+  socialMemberships: SocialMembership[];
+  visibleSocialRooms: SocialRoom[];         // rooms the current user belongs to
+
+  /* Feature preferences (opt-outs for non-required services) */
+  featurePrefs: FeaturePreferences;
+  setFeaturePref: <K extends keyof FeaturePreferences>(key: K, value: FeaturePreferences[K]) => void;
+
+  /* Stock alerts — notification fanout after a new alert is persisted.
+   * The alert creation itself is done via the useCreateStockAlert mutation at
+   * the call site; this function just routes notifications to the right people. */
+  notifyStockAlertRecipients: (alert: StockAlert) => number;
 }
 
 /* ── Context + hook ────────────────────────────────────── */
@@ -147,6 +192,17 @@ const DEFAULT_SWAP_CONFIG: SwapConfig = {
   holidaySignupEnabled: false,
   holidaySignupDeadlineHours: 72,
   blackoutDates: [],
+  // GiveAway / partial coverage defaults
+  allowGiveAways: true,
+  giveAwayApprovalRequired: true,
+  giveAwayMinLeadHours: 12,
+  maxGiveAwaysPerPeriod: 2,
+  allowPartialCoverage: true,
+  partialShiftMinHours: 2,
+  lateArrivalGraceMinutes: 15,
+  requireReasonForGiveAway: true,
+  onCallAutoActivateAllowed: false,
+  calloutRequiresCoverage: false,
 };
 
 /* ── Private helpers (pure / side-effect-free) ─────────── */
@@ -205,12 +261,16 @@ function downloadFile(content: string, filename: string, mimeType: string) {
 const PLACEHOLDER_USER: Employee = { id: '', name: '', role: 'EMPLOYEE', group: '', department: '', avatar: '', skills: [], status: 'FT' };
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  /* ─── Authenticated user ─── */
+  const { user: authUser } = useAuth();
+  const currentUserId = authUser?.id ?? '';
+
   /* ─── React Query: reads ─── */
   const employeesQuery = useEmployees();
   const shiftsQuery = useShifts();
   const freeShiftsQuery = useFreeShifts();
   const tradesQuery = useTrades();
-  const notificationsQuery = useNotifications(CURRENT_USER_ID);
+  const notificationsQuery = useNotifications(currentUserId);
   const timeOffQuery = useTimeOffRequests();
   const swapConfigQuery = useSwapConfig('Radiology');
 
@@ -224,13 +284,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateSwapConfigMutation = useUpdateSwapConfig();
   const updateTimeOffStatusMutation = useUpdateTimeOffStatus();
 
-  /* ─── resolved data ─── */
-  const employees = useMemo(() =>
-    (employeesQuery.data ?? []).filter(e => e.id !== 'unassigned'),
-    [employeesQuery.data]
-  );
-  const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
-  const freeShifts = useMemo(() => freeShiftsQuery.data ?? [], [freeShiftsQuery.data]);
+  /* ─── resolved data (fall back to mock when dev bypass is active) ─── */
+  const isDevBypass = import.meta.env.VITE_DEV_BYPASS_AUTH === 'true';
+  const employees = useMemo(() => {
+    const dbEmployees = (employeesQuery.data ?? []).filter(e => e.id !== 'unassigned');
+    return dbEmployees.length > 0 ? dbEmployees : isDevBypass ? MOCK_EMPLOYEES : [];
+  }, [employeesQuery.data, isDevBypass]);
+  const shifts = useMemo(() => {
+    const dbShifts = shiftsQuery.data ?? [];
+    return dbShifts.length > 0 ? dbShifts : isDevBypass ? MOCK_SHIFTS : [];
+  }, [shiftsQuery.data, isDevBypass]);
+  const freeShifts = useMemo(() => {
+    const dbFree = freeShiftsQuery.data ?? [];
+    return dbFree.length > 0 ? dbFree : isDevBypass ? MOCK_FREE_SHIFTS : [];
+  }, [freeShiftsQuery.data, isDevBypass]);
   const trades = tradesQuery.data ?? [];
   const notifications = notificationsQuery.data ?? [];
   const timeOffRequests = timeOffQuery.data ?? [];
@@ -248,7 +315,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Audit log — config change
       import('../services/api').then(api => {
         api.writeAuditLog({
-          actorId: CURRENT_USER_ID,
+          actorId: currentUserId,
           action: 'CONFIG_CHANGE',
           entityType: 'swap_config',
           entityId: 'Radiology',
@@ -268,13 +335,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [rtoForm, setRtoForm] = useState<RtoForm>({ type: 'PTO' as TimeOffType, start: '', end: '', reason: '' });
   const [confirmingPickShiftId, setConfirmingPickShiftId] = useState<string | null>(null);
   const [assigningShiftId, setAssigningShiftId] = useState<string | null>(null);
+  const [givingAwayShiftId, setGivingAwayShiftId] = useState<string | null>(null);
   const [editingNotesShiftId, setEditingNotesShiftId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ x: 0, y: 0, visible: false, shiftId: null });
   const [proposingTrade, setProposingTrade] = useState<ProposingTradeState>({ targetShiftId: null, initiatorShiftId: null });
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [tradeAnalysis, setTradeAnalysis] = useState<{ status: string; reasoning: string } | undefined>();
   /* ─── derived ─── */
-  const currentUser = useMemo(() => employees.find(e => e.id === CURRENT_USER_ID) ?? PLACEHOLDER_USER, [employees]);
+  const currentUser = useMemo(() => employees.find(e => e.id === currentUserId) ?? PLACEHOLDER_USER, [employees, currentUserId]);
   const isManager = currentUser.role === 'MANAGER';
   const isLead = currentUser.role === 'LEAD';
   const isSupervisor = isManager || isLead;
@@ -480,14 +548,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const initiateTrade = async (targetShiftId: string) => {
     const targetShift = shifts.find(s => s.id === targetShiftId)!;
     const targetEmp = employees.find(e => e.id === targetShift.employeeId)!;
-    const myShifts = shifts.filter(s => s.employeeId === CURRENT_USER_ID && !s.status);
+    const myShifts = shifts.filter(s => s.employeeId === currentUserId && !s.status);
     if (myShifts.length === 0) { alert('You have no valid shifts to offer for trade!'); return; }
     const myShift = myShifts.find(s => s.date !== targetShift.date) || myShifts[0];
     const validation = validateSwapRequest(myShift, targetShift, targetEmp);
     if (!validation.valid) { alert(`Policy Restriction: ${validation.reason}`); return; }
     setProposingTrade({ targetShiftId, initiatorShiftId: myShift.id });
     setIsAnalyzing(true);
-    const analysis = await analyzeTradeConflictViaApi(CURRENT_USER_ID, targetEmp.id, myShift.id, targetShiftId);
+    const analysis = await analyzeTradeConflictViaApi(currentUserId, targetEmp.id, myShift.id, targetShiftId);
     setTradeAnalysis(analysis);
     setIsAnalyzing(false);
   };
@@ -508,7 +576,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     createTradeMutation.mutate(
       {
-        initiatorId: CURRENT_USER_ID,
+        initiatorId: currentUserId,
         initiatorShiftId: proposingTrade.initiatorShiftId,
         targetShiftId: proposingTrade.targetShiftId,
         targetEmployeeId: targetShift.employeeId,
@@ -550,7 +618,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       import('../services/api').then(api => {
         api.createTradeOverride({
           tradeId: trade.id,
-          overriddenBy: CURRENT_USER_ID,
+          overriddenBy: currentUserId,
           originalStatus: trade.status,
           newStatus,
           reason: reason || 'Managerial override — no reason provided.',
@@ -561,7 +629,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Audit log
     import('../services/api').then(api => {
       api.writeAuditLog({
-        actorId: CURRENT_USER_ID,
+        actorId: currentUserId,
         action: `TRADE_${action}`,
         entityType: 'trade',
         entityId: trade.id,
@@ -648,14 +716,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!rtoForm.start || !rtoForm.end) return;
     createTimeOffMutation.mutate(
       {
-        employeeId: CURRENT_USER_ID, type: rtoForm.type,
+        employeeId: currentUserId, type: rtoForm.type,
         startDate: rtoForm.start, endDate: rtoForm.end,
         reason: rtoForm.reason, status: 'PENDING',
       },
       {
         onSuccess: () => {
           setRtoForm({ type: 'PTO', start: '', end: '', reason: '' });
-          addNotification({ recipientId: CURRENT_USER_ID, title: 'RTO Submitted', message: `Your request for ${rtoForm.type} has been logged and is awaiting manager review.`, type: 'RTO_UPDATE' });
+          addNotification({ recipientId: currentUserId, title: 'RTO Submitted', message: `Your request for ${rtoForm.type} has been logged and is awaiting manager review.`, type: 'RTO_UPDATE' });
           // Notify all managers about the new RTO request
           employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
             addNotification({ recipientId: mgr.id, title: 'New Time-Off Request', message: `${currentUser.name} has submitted a ${rtoForm.type} request (${rtoForm.start} to ${rtoForm.end}).`, type: 'MANAGER_ACTION' });
@@ -667,16 +735,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const handleInitiatePickShift = (shiftId: string) => setConfirmingPickShiftId(shiftId);
 
+  const handleInitiateGiveAway = (shiftId: string) => {
+    if (!localSwapConfig.allowGiveAways) {
+      addNotification({ recipientId: currentUserId, title: 'Give Away Blocked', message: 'Department policy does not currently permit shift giveaways.', type: 'MANAGER_ACTION' });
+      return;
+    }
+    setGivingAwayShiftId(shiftId);
+  };
+
+  const confirmGiveAway = (reason: string) => {
+    if (!givingAwayShiftId) return;
+    const shift = shifts.find(s => s.id === givingAwayShiftId);
+    if (!shift) return;
+    if (localSwapConfig.requireReasonForGiveAway && reason.trim().length < 3) return;
+
+    const approvalRequired = localSwapConfig.giveAwayApprovalRequired;
+    const updates: Partial<Shift> = {
+      coverageKind: 'GIVEAWAY',
+      giveAwayReason: reason || undefined,
+      giveAwayBy: currentUserId,
+      approvalStatus: approvalRequired ? 'PENDING' : 'APPROVED',
+      availabilityStatus: 'OPEN',
+      // When approved, ownership flips to unassigned so it surfaces in PickX
+      employeeId: approvalRequired ? shift.employeeId : 'unassigned',
+    };
+
+    updateShiftMutation.mutate({ id: givingAwayShiftId, updates }, {
+      onSuccess: () => {
+        addNotification({
+          recipientId: currentUserId,
+          title: approvalRequired ? 'Give Away Submitted' : 'Shift Given Away',
+          message: approvalRequired
+            ? `Your give-away request for ${shift.date} (${shift.displayTime || shift.type}) is awaiting supervisor approval.`
+            : `Shift on ${shift.date} has been released to PickX.`,
+          type: 'SHIFT_CLAIM',
+        });
+        employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
+          addNotification({
+            recipientId: mgr.id,
+            title: approvalRequired ? 'Give Away Pending Approval' : 'New Shift in PickX',
+            message: `${currentUser.name} ${approvalRequired ? 'requested to give away' : 'gave away'} the ${shift.date} shift${reason ? ` (reason: ${reason})` : ''}.`,
+            type: 'MANAGER_ACTION',
+          });
+        });
+        import('../services/api').then(api => {
+          api.writeAuditLog({
+            actorId: currentUserId,
+            action: 'SHIFT_GIVEAWAY',
+            entityType: 'shift',
+            entityId: shift.id,
+            details: { date: shift.date, reason, approvalRequired },
+          });
+        });
+        setGivingAwayShiftId(null);
+      },
+    });
+  };
+
   const finalizePickShift = () => {
     if (!confirmingPickShiftId) return;
     const shift = freeShifts.find(s => s.id === confirmingPickShiftId);
     if (!shift) return;
     // Create a pending claim instead of immediate assignment
     updateShiftMutation.mutate(
-      { id: confirmingPickShiftId, updates: { claimedBy: CURRENT_USER_ID } },
+      { id: confirmingPickShiftId, updates: { claimedBy: currentUserId } },
       {
         onSuccess: () => {
-          addNotification({ recipientId: CURRENT_USER_ID, title: 'Shift Claim Submitted', message: `Your claim for the shift on ${shift.date} is pending manager approval.`, type: 'SHIFT_CLAIM' });
+          addNotification({ recipientId: currentUserId, title: 'Shift Claim Submitted', message: `Your claim for the shift on ${shift.date} is pending manager approval.`, type: 'SHIFT_CLAIM' });
           // Notify all managers about the pending claim
           employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD').forEach(mgr => {
             addNotification({ recipientId: mgr.id, title: 'Shift Claim Pending', message: `${currentUser.name} has claimed the free shift on ${shift.date} (${shift.displayTime || shift.type}). Awaiting your approval.`, type: 'SHIFT_CLAIM' });
@@ -684,7 +809,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // Audit log
           import('../services/api').then(api => {
             api.writeAuditLog({
-              actorId: CURRENT_USER_ID,
+              actorId: currentUserId,
               action: 'SHIFT_CLAIM',
               entityType: 'shift',
               entityId: shift.id,
@@ -706,7 +831,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // Audit log
           import('../services/api').then(api => {
             api.writeAuditLog({
-              actorId: CURRENT_USER_ID,
+              actorId: currentUserId,
               action: 'SHIFT_ASSIGN',
               entityType: 'shift',
               entityId: assigningShiftId,
@@ -720,7 +845,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const handleExportPersonal = () => {
-    const myShifts = shifts.filter(s => s.employeeId === CURRENT_USER_ID);
+    const myShifts = shifts.filter(s => s.employeeId === currentUserId);
     downloadFile(generateICS(myShifts), `ShiftMX_Schedule_${currentUser.name.replace(/\s+/g, '_')}.ics`, 'text/calendar');
   };
 
@@ -759,7 +884,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Audit log
     import('../services/api').then(api => {
       api.writeAuditLog({
-        actorId: CURRENT_USER_ID,
+        actorId: currentUserId,
         action: `RTO_${action}`,
         entityType: 'time_off_request',
         entityId: requestId,
@@ -796,7 +921,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Audit log
     import('../services/api').then(api => {
       api.writeAuditLog({
-        actorId: CURRENT_USER_ID,
+        actorId: currentUserId,
         action: `CLAIM_${action}`,
         entityType: 'shift',
         entityId: shiftId,
@@ -826,15 +951,315 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void claimant;
   };
 
+  /* ─── Bulletin Board ─── */
+  const bulletinPostsQuery = useBulletinPosts();
+  const createBulletinMutation = useCreateBulletinPost();
+  const ackBulletinMutation = useAckBulletinPost();
+  const toggleBulletinReactionMutation = useToggleBulletinReaction();
+  const archiveBulletinMutation = useArchiveBulletinPost();
+  const pinBulletinMutation = usePinBulletinPost();
+
+  // Local buffer for dev-mock mutations and optimistic updates
+  const [localBulletinPosts, setLocalBulletinPosts] = useState<BulletinPost[]>(() =>
+    isDevBypass ? MOCK_BULLETIN_POSTS : []
+  );
+
+  // When DB returns rows, they become the source of truth
+  useEffect(() => {
+    const dbPosts = bulletinPostsQuery.data ?? [];
+    if (dbPosts.length > 0) setLocalBulletinPosts(dbPosts);
+  }, [bulletinPostsQuery.data]);
+
+  const bulletinPosts = localBulletinPosts;
+  const setBulletinPosts = setLocalBulletinPosts;
+  const [composingBulletin, setComposingBulletin] = useState(false);
+  const [viewingBulletinId, setViewingBulletinId] = useState<string | null>(null);
+
+  const publishBulletin = useCallback<AppContextType['publishBulletin']>((draft) => {
+    if (!currentUser.id) return;
+    const isStaff = !isManager && !isLead;
+    const freelyPostable = draft.category === 'KUDOS' || draft.category === 'SOCIAL';
+    const needsApproval = isStaff && !freelyPostable;
+
+    const now = new Date().toISOString();
+    const id = `bb-${Date.now().toString(36)}`;
+    const post: BulletinPost = {
+      ...draft,
+      id,
+      authorId: currentUser.id,
+      authorRole: currentUser.role,
+      createdAt: now,
+      publishedAt: needsApproval ? undefined : now,
+      status: needsApproval ? 'PENDING_APPROVAL' : 'PUBLISHED',
+      boardStatus: draft.boardStatus ?? (draft.priority === 'CRITICAL' ? 'URGENT' : 'ACTIVE'),
+      acks: [],
+      reactions: [],
+      commentCount: 0,
+    };
+    // Optimistic local update (also used for dev-bypass / mock mode)
+    setBulletinPosts(prev => [post, ...prev]);
+
+    // Best-effort DB persistence
+    createBulletinMutation.mutate(post, {
+      onError: () => { /* remain in local-only mode */ },
+    });
+
+    // Audit
+    import('../services/api').then(api => {
+      api.writeAuditLog({
+        actorId: currentUserId,
+        action: needsApproval ? 'BULLETIN_PROPOSE' : 'BULLETIN_PUBLISH',
+        entityType: 'bulletin_post',
+        entityId: id,
+        details: { category: draft.category, title: draft.title, priority: draft.priority },
+      });
+    });
+
+    // Notify author
+    addNotification({
+      recipientId: currentUserId,
+      title: needsApproval ? 'Bulletin Submitted for Review' : 'Bulletin Published',
+      message: needsApproval
+        ? `Your "${draft.title}" post is queued for supervisor approval.`
+        : `"${draft.title}" is live on the Bulletin Board.`,
+      type: 'MANAGER_ACTION',
+    });
+
+    // If critical/high and published, notify supervisors
+    if (!needsApproval && (draft.priority === 'CRITICAL' || draft.priority === 'HIGH')) {
+      const supervisors = employees.filter(e => e.role === 'MANAGER' || e.role === 'LEAD');
+      supervisors.forEach(s => {
+        if (s.id === currentUserId) return;
+        addNotification({
+          recipientId: s.id,
+          title: `${draft.priority === 'CRITICAL' ? 'URGENT' : 'HIGH-PRIORITY'} Bulletin Posted`,
+          message: `${currentUser.name} posted: ${draft.title}`,
+          type: 'MANAGER_ACTION',
+        });
+      });
+    }
+  }, [currentUser, currentUserId, isManager, isLead, employees, createBulletinMutation, addNotification]);
+
+  const ackBulletin = useCallback((postId: string) => {
+    if (!currentUser.id) return;
+    const now = new Date().toISOString();
+    setBulletinPosts(prev => prev.map(p => {
+      if (p.id !== postId) return p;
+      const existing = p.acks ?? [];
+      if (existing.some(a => a.userId === currentUser.id)) return p;
+      return { ...p, acks: [...existing, { userId: currentUser.id, ackedAt: now }] };
+    }));
+    ackBulletinMutation.mutate({ postId, userId: currentUser.id }, {
+      onError: () => { /* stay local */ },
+    });
+    import('../services/api').then(api => {
+      api.writeAuditLog({
+        actorId: currentUserId,
+        action: 'BULLETIN_ACK',
+        entityType: 'bulletin_post',
+        entityId: postId,
+      });
+    });
+  }, [currentUser, currentUserId, ackBulletinMutation]);
+
+  const toggleBulletinReaction = useCallback((postId: string, emoji: BulletinReaction['emoji']) => {
+    if (!currentUser.id) return;
+    setBulletinPosts(prev => prev.map(p => {
+      if (p.id !== postId) return p;
+      const existing = p.reactions ?? [];
+      const mine = existing.find(r => r.userId === currentUser.id && r.emoji === emoji);
+      const next = mine
+        ? existing.filter(r => !(r.userId === currentUser.id && r.emoji === emoji))
+        // Replace any prior reaction by this user with the new emoji (one reaction per user)
+        : [...existing.filter(r => r.userId !== currentUser.id), { userId: currentUser.id, emoji }];
+      return { ...p, reactions: next };
+    }));
+    toggleBulletinReactionMutation.mutate({ postId, userId: currentUser.id, emoji }, {
+      onError: () => { /* stay local */ },
+    });
+  }, [currentUser, toggleBulletinReactionMutation]);
+
+  const archiveBulletin = useCallback((postId: string) => {
+    if (!isSupervisor) return;
+    const now = new Date().toISOString();
+    setBulletinPosts(prev => prev.map(p =>
+      p.id === postId ? { ...p, status: 'ARCHIVED', archivedAt: now, boardStatus: 'CLEARED' } : p
+    ));
+    archiveBulletinMutation.mutate(postId, { onError: () => { /* stay local */ } });
+    import('../services/api').then(api => {
+      api.writeAuditLog({ actorId: currentUserId, action: 'BULLETIN_ARCHIVE', entityType: 'bulletin_post', entityId: postId });
+    });
+  }, [isSupervisor, currentUserId, archiveBulletinMutation]);
+
+  const pinBulletin = useCallback((postId: string, pinUntilIso: string | null) => {
+    if (!isSupervisor) return;
+    setBulletinPosts(prev => prev.map(p =>
+      p.id === postId ? { ...p, pinUntil: pinUntilIso ?? undefined } : p
+    ));
+    pinBulletinMutation.mutate({ id: postId, pinUntil: pinUntilIso }, {
+      onError: () => { /* stay local */ },
+    });
+    import('../services/api').then(api => {
+      api.writeAuditLog({ actorId: currentUserId, action: pinUntilIso ? 'BULLETIN_PIN' : 'BULLETIN_UNPIN', entityType: 'bulletin_post', entityId: postId, details: { pinUntil: pinUntilIso } });
+    });
+  }, [isSupervisor, currentUserId, pinBulletinMutation]);
+
+  /* ─── Social Lounge (Supabase-backed via React Query) ─── */
+  // RLS returns only the rooms + memberships the caller is entitled to.
+  // The page fetches per-room posts directly via useSocialPosts(roomId).
+  const { data: socialRooms = [] } = useSocialRooms();
+  const { data: socialMemberships = [] } = useSocialMemberships();
+  const joinRoomMutation = useJoinSocialRoom();
+
+  // Auto-provision: self-join Lobby/Lounge/Crew rooms the user belongs to by
+  // membership rules (dept / modality / shift pattern). Runs when the user or
+  // room set changes. RLS on social_memberships_insert requires
+  // `user_id = current_employee_id()` so this can ONLY self-join — never
+  // join anyone else. Idempotent: (room_id,user_id) PK prevents duplicates,
+  // and we filter to missing rooms before firing.
+  useEffect(() => {
+    if (!currentUser.id || socialRooms.length === 0) return;
+    const uid = currentUser.id;
+    const userDept = (currentUser.department ?? '').toLowerCase();
+    const userModalities = new Set<string>([
+      ...(currentUser.modalities ?? []),
+      ...(currentUser.primaryModality ? [currentUser.primaryModality] : []),
+    ]);
+    const groupLower = (currentUser.group ?? '').toLowerCase();
+    const userShiftPattern: SocialRoom['shiftPattern'] | undefined =
+      groupLower.includes('night') ? 'NIGHT'
+      : groupLower.includes('weekend') ? 'WEEKEND'
+      : groupLower.includes('even') ? 'EVE'
+      : groupLower.includes('day') ? 'DAY'
+      : undefined;
+
+    const existingRoomIds = new Set(
+      socialMemberships.filter(m => m.userId === uid).map(m => m.roomId),
+    );
+
+    for (const room of socialRooms) {
+      if (existingRoomIds.has(room.id) || room.archivedAt) continue;
+      let join = false;
+      if (room.type === 'LOBBY') {
+        join = !room.departmentId || room.name.toLowerCase().includes(userDept);
+      } else if (room.type === 'LOUNGE') {
+        join = !!room.modality && userModalities.has(room.modality);
+      } else if (room.type === 'CREW') {
+        join = !!room.shiftPattern && room.shiftPattern === userShiftPattern;
+      }
+      if (join) {
+        // Fire and forget — errors (dup key race, RLS) are non-fatal; the
+        // membership list will reconcile on the next query invalidation.
+        joinRoomMutation.mutate({ roomId: room.id, userId: uid });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser.id, currentUser.department, currentUser.group,
+      currentUser.primaryModality, currentUser.modalities,
+      socialRooms, socialMemberships]);
+
+  const visibleSocialRooms = useMemo(() => {
+    if (!currentUser.id) return [];
+    const myRoomIds = new Set(
+      socialMemberships.filter(m => m.userId === currentUser.id).map(m => m.roomId),
+    );
+    return socialRooms.filter(r => myRoomIds.has(r.id) && !r.archivedAt);
+  }, [socialRooms, socialMemberships, currentUser.id]);
+
+  /* ─── Feature preferences (opt-outs) ─── */
+  const [featurePrefs, setFeaturePrefs] = useState<FeaturePreferences>(() =>
+    loadFeaturePrefs(currentUserId)
+  );
+
+  // Re-load whenever the signed-in user changes (login/logout/switch).
+  useEffect(() => {
+    setFeaturePrefs(loadFeaturePrefs(currentUserId));
+  }, [currentUserId]);
+
+  const setFeaturePref = useCallback(<K extends keyof FeaturePreferences>(
+    key: K, value: FeaturePreferences[K],
+  ) => {
+    setFeaturePrefs(prev => {
+      const next = { ...prev, [key]: value };
+      saveFeaturePrefs(next, currentUserId);
+      return next;
+    });
+  }, [currentUserId]);
+
+  /* ─── Stock-alert notification fanout ─── */
+  /**
+   * Given an already-persisted StockAlert, route notifications to the people
+   * who should know:
+   *   - All dept managers/leads (always, regardless of opt-in — operational)
+   *   - OUT/CRITICAL alerts fan out to the whole department (dwindling supplies
+   *     are an imminent-shift-impact event; opt-outs do not silence these)
+   *   - LOW alerts fan out only to employees with matching modality (or dept-wide
+   *     if no modality tag) who have `stockAlertsOptIn` enabled
+   * The poster is never notified about their own post.
+   * Returns the count of recipients notified.
+   *
+   * Dedup is the caller's responsibility — see findDuplicateAlert() in
+   * stockAlertService against the live query data.
+   */
+  const notifyStockAlertRecipients = useCallback((alert: StockAlert): number => {
+    const dept = alert.department;
+    const recipients = new Set<string>();
+    const isCritical = alert.severity === 'OUT' || alert.severity === 'CRITICAL';
+
+    employees.forEach(emp => {
+      if (emp.id === alert.postedBy) return;                 // skip the poster
+      if (emp.department !== dept) return;                   // same dept only
+
+      const isManagerLike = emp.role === 'MANAGER' || emp.role === 'LEAD';
+      if (isManagerLike) {
+        recipients.add(emp.id);                              // always ping leadership
+        return;
+      }
+
+      // Non-managers: opt-in gate + modality filter
+      const prefs = loadFeaturePrefs(emp.id);
+      if (!prefs.stockAlertsOptIn && !isCritical) return;    // critical overrides opt-out
+
+      if (alert.modality) {
+        const cares =
+          emp.primaryModality === alert.modality ||
+          (emp.modalities?.includes(alert.modality) ?? false);
+        if (!cares && !isCritical) return;                   // modality-scoped for LOW
+      }
+
+      recipients.add(emp.id);
+    });
+
+    const sevLabel = alert.severity === 'OUT'
+      ? 'Out of stock'
+      : alert.severity === 'CRITICAL' ? 'Critical low' : 'Running low';
+    const title = `${sevLabel}: ${alert.itemName}`;
+    const locTag = alert.location ? ` · ${alert.location}` : '';
+    const posterName = employees.find(e => e.id === alert.postedBy)?.name || 'Someone';
+    const message = `${posterName} posted a stock alert in ${dept}${locTag}.${alert.notes ? ` "${alert.notes}"` : ''}`;
+
+    recipients.forEach(rid => {
+      addNotification({
+        recipientId: rid,
+        title,
+        message,
+        type: 'EQUIPMENT_ALERT',
+      });
+    });
+
+    return recipients.size;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employees]);
+
   /* ─── Shift-reminder engine ─── */
   useEffect(() => {
     if (isDataLoading || !currentUser.id) return;
     const check = () => {
       const prefs = loadPreferences();
-      const reminders = getUpcomingReminders(shifts, CURRENT_USER_ID, prefs);
+      const reminders = getUpcomingReminders(shifts, currentUserId, prefs);
       reminders.forEach(r => {
         addNotification({
-          recipientId: CURRENT_USER_ID,
+          recipientId: currentUserId,
           title: 'Shift Reminder',
           message: r.message,
           type: 'SHIFT_REMINDER',
@@ -856,14 +1281,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     rtoForm, setRtoForm,
     editingNotesShiftId, setEditingNotesShiftId, confirmingPickShiftId, setConfirmingPickShiftId,
     assigningShiftId, setAssigningShiftId,
+    givingAwayShiftId, setGivingAwayShiftId,
     proposingTrade, setProposingTrade, isAnalyzing, tradeAnalysis, setTradeAnalysis,
     contextMenu, setContextMenu,
     getEmp, getStatusIcon, getShiftCellStyles, getRangeLabel,
     navigateDate, handleRightClick, initiateTrade, confirmTrade, handleTradeAction,
     handleSaveNotes, handleSetAvailability, markNotificationAsRead, handleSubmitRTO,
     handleInitiatePickShift, finalizePickShift, handleAssignPersonnel,
+    handleInitiateGiveAway, confirmGiveAway,
     handleExportPersonal, handleExportFullCSV, handleExportSingleShift,
     handleRTOAction, handleClaimAction, pendingClaims,
+    bulletinPosts, composingBulletin, setComposingBulletin,
+    viewingBulletinId, setViewingBulletinId,
+    publishBulletin, ackBulletin, toggleBulletinReaction, archiveBulletin, pinBulletin,
+    socialRooms, socialMemberships, visibleSocialRooms,
+    featurePrefs, setFeaturePref,
+    notifyStockAlertRecipients,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

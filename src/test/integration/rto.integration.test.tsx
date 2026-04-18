@@ -26,6 +26,9 @@ vi.mock('../../services/api', async () => {
     fetchTimeOffRequests: vi.fn().mockResolvedValue([fixtures.MOCK_RTO_PENDING]),
     fetchNotifications: vi.fn().mockResolvedValue([]),
     fetchSwapConfig: vi.fn().mockResolvedValue({ ...fixtures.MOCK_SWAP_CONFIG, rtoApprovalMode: 'lead_or_manager' }),
+    fetchBulletinPosts: vi.fn().mockResolvedValue([]),
+    fetchSocialRooms: vi.fn().mockResolvedValue([]),
+    fetchSocialMemberships: vi.fn().mockResolvedValue([]),
     // mutations
     createTimeOffRequest: (...args: unknown[]) => mockCreateTimeOffRequest(...args),
     updateTimeOffStatus: (...args: unknown[]) => mockUpdateTimeOffStatus(...args),

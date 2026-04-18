@@ -12,6 +12,10 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   quietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00',
+  deadlineAlerts: true,
+  equipmentAlerts: true,
+  meetingReminders: true,
+  calloutAlerts: true,
 };
 
 /* ── LocalStorage persistence ────────────────────────────── */

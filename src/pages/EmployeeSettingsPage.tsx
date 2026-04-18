@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAppContext } from '../contexts/AppContext';
-import type { NotificationPreferences } from '../../types';
+import type { NotificationPreferences, FeaturePreferences } from '../../types';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   loadPreferences,
   savePreferences,
 } from '../../services/notificationService';
+import { FEATURE_PREF_META } from '../services/preferencesService';
 
 const TIMING_OPTIONS: { value: NotificationPreferences['reminderTiming']; label: string; desc: string }[] = [
   { value: 'evening_before', label: 'Evening Before', desc: 'Get a reminder at 8 PM the night before your shift' },
@@ -27,7 +28,7 @@ function Toggle({ enabled, onChange, disabled }: { enabled: boolean; onChange: (
 }
 
 export default function EmployeeSettingsPage() {
-  const { currentUser } = useAppContext();
+  const { currentUser, featurePrefs, setFeaturePref } = useAppContext();
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFS);
   const [saved, setSaved] = useState(false);
 
@@ -260,6 +261,54 @@ export default function EmployeeSettingsPage() {
             </button>
           </section>
 
+        </div>
+      </div>
+
+      {/* ─── Feature Preferences (opt-out panel) ─── */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+        <div className="p-6 bg-gradient-to-r from-teal-700 to-teal-600 text-white flex items-center gap-4">
+          <div className="w-14 h-14 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center text-2xl shadow-lg">
+            <i className="fa-solid fa-sliders" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-xl font-black uppercase tracking-tighter">Feature Preferences</h3>
+            <p className="text-[10px] text-teal-100 font-bold uppercase tracking-widest mt-0.5">
+              Opt out of non-essential services. Required services (Schedule, Bulletin Board, Trades, RTO, Alerts) remain on.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-8 space-y-3">
+          {(Object.keys(FEATURE_PREF_META) as (keyof FeaturePreferences)[]).map(key => {
+            const meta = FEATURE_PREF_META[key];
+            return (
+              <div key={key} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-teal-500 text-white rounded-lg flex items-center justify-center text-sm">
+                    <i className={`fa-solid ${meta.icon}`} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-slate-800 uppercase">{meta.label}</p>
+                    <p className="text-[9px] text-slate-400 font-bold uppercase">{meta.description}</p>
+                  </div>
+                </div>
+                <Toggle
+                  enabled={featurePrefs[key]}
+                  onChange={v => setFeaturePref(key, v)}
+                />
+              </div>
+            );
+          })}
+
+          <div className="mt-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex gap-3">
+            <i className="fa-solid fa-shield-halved text-amber-600 text-lg mt-0.5" />
+            <div>
+              <p className="text-[10px] font-black text-amber-800 uppercase tracking-widest">Why some toggles are missing</p>
+              <p className="text-[10px] text-amber-700 font-bold leading-relaxed mt-1">
+                Schedule, Bulletin Board, Exchanges, Request Time Off, and Alerts are operationally required and cannot be disabled. Bulletin Board is how leadership reaches your whole department with mandatory communications.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

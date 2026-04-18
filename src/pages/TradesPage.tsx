@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useAppContext } from '../contexts/AppContext';
-import { CURRENT_USER_ID } from '../../constants';
 import { TradeStatus } from '../../types';
 
 export default function TradesPage() {
-  const { trades, shifts, isSupervisor, handleTradeAction, getEmp } = useAppContext();
+  const { trades, shifts, isSupervisor, handleTradeAction, getEmp, currentUser } = useAppContext();
   const [denyingTradeId, setDenyingTradeId] = useState<string | null>(null);
   const [denyReason, setDenyReason] = useState('');
 
@@ -26,7 +25,7 @@ export default function TradesPage() {
           const target = getEmp(t.targetEmployeeId)!;
           const iShift = shifts.find(s => s.id === t.initiatorShiftId)!;
           const tShift = shifts.find(s => s.id === t.targetShiftId)!;
-          const isTarget = t.targetEmployeeId === CURRENT_USER_ID;
+          const isTarget = t.targetEmployeeId === currentUser.id;
           return (
             <div key={t.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
               <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">

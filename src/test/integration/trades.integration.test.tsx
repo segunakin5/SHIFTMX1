@@ -30,6 +30,9 @@ vi.mock('../../services/api', async () => {
     fetchTimeOffRequests: vi.fn().mockResolvedValue([]),
     fetchNotifications: vi.fn().mockResolvedValue([]),
     fetchSwapConfig: vi.fn().mockResolvedValue(fixtures.MOCK_SWAP_CONFIG),
+    fetchBulletinPosts: vi.fn().mockResolvedValue([]),
+    fetchSocialRooms: vi.fn().mockResolvedValue([]),
+    fetchSocialMemberships: vi.fn().mockResolvedValue([]),
     // mutations
     updateTradeStatus: (...args: unknown[]) => mockUpdateTradeStatus(...args),
     createNotification: (...args: unknown[]) => mockCreateNotification(...args),

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '../contexts/AppContext';
-import { CURRENT_USER_ID, DAYS } from '../../constants';
+import { DAYS } from '../../constants';
 import { TradeStatus } from '../../types';
 
 /* ═══════════════════════════════════════════════════════════
@@ -30,18 +30,18 @@ export default function DashboardPage() {
 
   const myUpcomingShifts = useMemo(() => {
     return shifts
-      .filter(s => s.employeeId === CURRENT_USER_ID && !s.status && s.date >= todayStr)
+      .filter(s => s.employeeId === currentUser.id && !s.status && s.date >= todayStr)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 7);
   }, [shifts, todayStr]);
 
   const myTodayShift = useMemo(
-    () => shifts.find(s => s.employeeId === CURRENT_USER_ID && s.date === todayStr && !s.status),
+    () => shifts.find(s => s.employeeId === currentUser.id && s.date === todayStr && !s.status),
     [shifts, todayStr],
   );
 
   const myTrades = useMemo(
-    () => trades.filter(t => t.initiatorId === CURRENT_USER_ID || t.targetEmployeeId === CURRENT_USER_ID),
+    () => trades.filter(t => t.initiatorId === currentUser.id || t.targetEmployeeId === currentUser.id),
     [trades],
   );
   const myPendingTrades = useMemo(
@@ -49,23 +49,23 @@ export default function DashboardPage() {
     [myTrades],
   );
   const myActionNeeded = useMemo(
-    () => trades.filter(t => t.targetEmployeeId === CURRENT_USER_ID && t.status === TradeStatus.PROPOSED),
+    () => trades.filter(t => t.targetEmployeeId === currentUser.id && t.status === TradeStatus.PROPOSED),
     [trades],
   );
 
   const myTimeOff = useMemo(
-    () => timeOffRequests.filter(r => r.employeeId === CURRENT_USER_ID),
+    () => timeOffRequests.filter(r => r.employeeId === currentUser.id),
     [timeOffRequests],
   );
   const myPendingRTO = useMemo(() => myTimeOff.filter(r => r.status === 'PENDING'), [myTimeOff]);
 
   const unreadCount = useMemo(
-    () => notifications.filter(n => !n.read && n.recipientId === CURRENT_USER_ID).length,
+    () => notifications.filter(n => !n.read && n.recipientId === currentUser.id).length,
     [notifications],
   );
 
   const totalMyShifts = useMemo(
-    () => shifts.filter(s => s.employeeId === CURRENT_USER_ID && !s.status).length,
+    () => shifts.filter(s => s.employeeId === currentUser.id && !s.status).length,
     [shifts],
   );
 
@@ -318,7 +318,7 @@ export default function DashboardPage() {
                               {shift ? (
                                 <div
                                   onClick={() => setAssigningShiftId(shift.id)}
-                                  className={`w-full h-full flex flex-col justify-center items-center text-center leading-none p-1 transition-all cursor-pointer hover:brightness-95 select-none ${getShiftCellStyles(shift, emp.id === CURRENT_USER_ID)}`}
+                                  className={`w-full h-full flex flex-col justify-center items-center text-center leading-none p-1 transition-all cursor-pointer hover:brightness-95 select-none ${getShiftCellStyles(shift, emp.id === currentUser.id)}`}
                                 >
                                   {shift.status ? (
                                     <i className={`fa-solid ${getStatusIcon(shift.status)} opacity-60`} />

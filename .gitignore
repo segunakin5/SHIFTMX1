@@ -30,3 +30,7 @@ dist-ssr
 
 # Coverage
 coverage/
+
+# Local scratch / diagnostic logs
+tscerr.txt
+testrun.txt

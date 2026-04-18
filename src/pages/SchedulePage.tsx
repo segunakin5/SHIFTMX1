@@ -1,12 +1,13 @@
 import { Fragment } from 'react';
 import { useAppContext } from '../contexts/AppContext';
-import { CURRENT_USER_ID, DAYS } from '../../constants';
+import { DAYS } from '../../constants';
 
 export default function SchedulePage() {
   const {
     shifts, visibleDates, viewMode,
     groupedEmployees, orderedGroupNames,
     handleRightClick, getShiftCellStyles, getStatusIcon,
+    currentUser,
   } = useAppContext();
 
   return (
@@ -42,12 +43,12 @@ export default function SchedulePage() {
                     <td className="p-2 border-r border-slate-200 sticky left-0 z-10 bg-white hover:bg-slate-50 font-black text-slate-800 border-b border-slate-100 flex items-center gap-2">
                       <div className="w-1 h-6 rounded-full bg-slate-200 shrink-0"></div>
                       <span className="truncate uppercase text-[11px] tracking-tight">{emp.name}</span>
-                      {emp.id === CURRENT_USER_ID && <span className="text-[7px] bg-indigo-600 text-white px-1 py-0.5 rounded font-black">YOU</span>}
+                      {emp.id === currentUser.id && <span className="text-[7px] bg-indigo-600 text-white px-1 py-0.5 rounded font-black">YOU</span>}
                     </td>
                     {visibleDates.map(date => {
                       const dateStr = date.toISOString().split('T')[0];
                       const techShift = shifts.find(s => s.employeeId === emp.id && s.date === dateStr);
-                      const isMe = emp.id === CURRENT_USER_ID;
+                      const isMe = emp.id === currentUser.id;
                       return (
                         <td key={dateStr} className="p-0 border-r border-slate-100 align-middle">
                           {techShift ? (

@@ -5,11 +5,11 @@
 -- Run via: npx supabase db push (cloud) or npx supabase start (local)
 -- =============================================================================
 
--- ─── Enable required extensions ──────────────────────────────────────────────
+-- â”€â”€â”€ Enable required extensions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create extension if not exists "uuid-ossp";
 
--- ─── Custom ENUM types ──────────────────────────────────────────────────────
+-- â”€â”€â”€ Custom ENUM types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create type employee_role as enum (
   'EMPLOYEE', 'MANAGER', 'LEAD', 'CI', 'TRAVELER', 'PER_DIEM'
@@ -40,7 +40,7 @@ create type notification_type as enum (
   'TRADE_PROPOSAL', 'TRADE_UPDATE', 'MANAGER_ACTION', 'RTO_UPDATE', 'SHIFT_CLAIM'
 );
 
--- ─── EMPLOYEES ──────────────────────────────────────────────────────────────
+-- â”€â”€â”€ EMPLOYEES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table employees (
   id              text primary key,
@@ -61,7 +61,7 @@ create index idx_employees_department on employees(department);
 create index idx_employees_group on employees(group_name);
 create index idx_employees_auth_user on employees(auth_user_id);
 
--- ─── SHIFTS ─────────────────────────────────────────────────────────────────
+-- â”€â”€â”€ SHIFTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table shifts (
   id                  text primary key,
@@ -96,10 +96,10 @@ create unique index idx_shifts_external
   on shifts(source_system, external_id)
   where external_id is not null;
 
--- ─── TRADE REQUESTS ─────────────────────────────────────────────────────────
+-- â”€â”€â”€ TRADE REQUESTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table trade_requests (
-  id                  uuid primary key default uuid_generate_v4(),
+  id                  uuid primary key default gen_random_uuid(),
   initiator_id        text not null references employees(id) on delete cascade,
   target_shift_id     text not null references shifts(id) on delete cascade,
   initiator_shift_id  text not null references shifts(id) on delete cascade,
@@ -114,10 +114,10 @@ create index idx_trades_initiator on trade_requests(initiator_id);
 create index idx_trades_target on trade_requests(target_employee_id);
 create index idx_trades_status on trade_requests(status);
 
--- ─── TIME OFF REQUESTS ──────────────────────────────────────────────────────
+-- â”€â”€â”€ TIME OFF REQUESTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table time_off_requests (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   employee_id     text not null references employees(id) on delete cascade,
   type            time_off_type not null,
   start_date      date not null,
@@ -133,10 +133,10 @@ create table time_off_requests (
 create index idx_time_off_employee on time_off_requests(employee_id);
 create index idx_time_off_dates on time_off_requests(start_date, end_date);
 
--- ─── NOTIFICATIONS ──────────────────────────────────────────────────────────
+-- â”€â”€â”€ NOTIFICATIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table notifications (
-  id              uuid primary key default uuid_generate_v4(),
+  id              uuid primary key default gen_random_uuid(),
   recipient_id    text not null references employees(id) on delete cascade,
   message         text not null,
   title           text not null,
@@ -149,10 +149,10 @@ create table notifications (
 create index idx_notifications_recipient on notifications(recipient_id);
 create index idx_notifications_unread on notifications(recipient_id) where read = false;
 
--- ─── SWAP CONFIG (per department) ───────────────────────────────────────────
+-- â”€â”€â”€ SWAP CONFIG (per department) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create table swap_config (
-  id                      uuid primary key default uuid_generate_v4(),
+  id                      uuid primary key default gen_random_uuid(),
   department              text not null unique,
   min_lead_time_hours     integer not null default 24,
   allow_holiday_swaps     boolean not null default false,
@@ -162,7 +162,7 @@ create table swap_config (
   updated_at              timestamptz not null default now()
 );
 
--- ─── UPDATED_AT TRIGGER ─────────────────────────────────────────────────────
+-- â”€â”€â”€ UPDATED_AT TRIGGER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 create or replace function update_updated_at_column()
 returns trigger as $$

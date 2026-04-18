@@ -6,7 +6,14 @@
  * below with imports from src/types/database.ts.
  */
 import { supabase } from '../lib/supabase';
-import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification, HolidaySignup } from '../../types';
+import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification, HolidaySignup,
+  Equipment, ServiceRequest, ServiceRequestComment, Callout, OnCallAssignment,
+  Meeting, MeetingAttendee, BreakSchedule, EmployeeDeadline,
+  School, Student, StudentPairing, StudentCompetency,
+  BulletinPost, BulletinAck, BulletinReaction, BulletinComment,
+  StockAlert, StockAlertSeverity, Modality,
+  SocialRoom, SocialRoomType, SocialPost, SocialPostKind,
+  SocialReaction, SocialReactionEmoji, SocialMembership, SocialReport } from '../../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Using `any` for Supabase row types until real types are generated.
@@ -108,6 +115,16 @@ function mapSwapConfig(row: DbRow): SwapConfig {
     holidaySignupEnabled: row.holiday_signup_enabled ?? false,
     holidaySignupDeadlineHours: row.holiday_signup_deadline_hours ?? 72,
     blackoutDates: row.blackout_dates || [],
+    allowGiveAways: row.allow_give_aways ?? true,
+    giveAwayApprovalRequired: row.give_away_approval_required ?? false,
+    giveAwayMinLeadHours: row.give_away_min_lead_hours ?? 24,
+    maxGiveAwaysPerPeriod: row.max_give_aways_per_period ?? 0,
+    allowPartialCoverage: row.allow_partial_coverage ?? true,
+    partialShiftMinHours: row.partial_shift_min_hours ?? 2,
+    lateArrivalGraceMinutes: row.late_arrival_grace_minutes ?? 15,
+    requireReasonForGiveAway: row.require_reason_for_give_away ?? false,
+    onCallAutoActivateAllowed: row.on_call_auto_activate_allowed ?? false,
+    calloutRequiresCoverage: row.callout_requires_coverage ?? true,
   };
 }
 
@@ -308,6 +325,16 @@ export const DEFAULT_SWAP_CONFIG: SwapConfig = {
   holidaySignupEnabled: false,
   holidaySignupDeadlineHours: 72,
   blackoutDates: [],
+  allowGiveAways: true,
+  giveAwayApprovalRequired: false,
+  giveAwayMinLeadHours: 24,
+  maxGiveAwaysPerPeriod: 0,
+  allowPartialCoverage: true,
+  partialShiftMinHours: 2,
+  lateArrivalGraceMinutes: 15,
+  requireReasonForGiveAway: false,
+  onCallAutoActivateAllowed: false,
+  calloutRequiresCoverage: true,
 };
 
 // --- Holiday Signups ---
@@ -515,4 +542,1123 @@ export async function writeAuditLog(entry: {
   } catch (err) {
     console.warn('[audit_log] unexpected error:', err);
   }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Department Hub Expansion — Equipment, Callouts, On-Call,
+// Meetings, Breaks, Deadlines, School relations
+// ═══════════════════════════════════════════════════════════════
+
+// --- Mappers ---
+
+function mapEquipment(row: DbRow): Equipment {
+  return {
+    id: row.id, name: row.name, assetTag: row.asset_tag || undefined,
+    modality: row.modality, location: row.location, roomNumber: row.room_number || undefined,
+    manufacturer: row.manufacturer || undefined, model: row.model || undefined,
+    serialNumber: row.serial_number || undefined, status: row.status,
+    notes: row.notes || undefined, lastService: row.last_service || undefined,
+    nextPmDue: row.next_pm_due || undefined,
+  };
+}
+
+function mapServiceRequest(row: DbRow): ServiceRequest {
+  return {
+    id: row.id, equipmentId: row.equipment_id, reportedBy: row.reported_by,
+    assignedTo: row.assigned_to || undefined, title: row.title,
+    description: row.description, priority: row.priority, status: row.status,
+    biomedTicket: row.biomed_ticket || undefined, vendorRef: row.vendor_ref || undefined,
+    resolution: row.resolution || undefined, resolvedAt: row.resolved_at || undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function mapCallout(row: DbRow): Callout {
+  return {
+    id: row.id, employeeId: row.employee_id, shiftId: row.shift_id || undefined,
+    type: row.type, date: row.date, reportedAt: row.reported_at,
+    reportedBy: row.reported_by || undefined,
+    coverageShiftId: row.coverage_shift_id || undefined,
+    coveredBy: row.covered_by || undefined, notes: row.notes || undefined,
+  };
+}
+
+function mapOnCall(row: DbRow): OnCallAssignment {
+  return {
+    id: row.id, employeeId: row.employee_id, modality: row.modality || undefined,
+    startDatetime: row.start_datetime, endDatetime: row.end_datetime,
+    status: row.status, activatedAt: row.activated_at || undefined,
+    notes: row.notes || undefined,
+  };
+}
+
+function mapMeeting(row: DbRow): Meeting {
+  return {
+    id: row.id, title: row.title, type: row.type, modality: row.modality || undefined,
+    scheduledStart: row.scheduled_start, scheduledEnd: row.scheduled_end,
+    location: row.location || undefined, virtualLink: row.virtual_link || undefined,
+    agenda: row.agenda || undefined, minutes: row.minutes || undefined,
+    createdBy: row.created_by, recurringRule: row.recurring_rule || undefined,
+  };
+}
+
+function mapBreak(row: DbRow): BreakSchedule {
+  return {
+    id: row.id, employeeId: row.employee_id, shiftId: row.shift_id || undefined,
+    date: row.date, breakType: row.break_type, startTime: row.start_time,
+    endTime: row.end_time,
+  };
+}
+
+function mapDeadline(row: DbRow): EmployeeDeadline {
+  return {
+    id: row.id, employeeId: row.employee_id, category: row.category,
+    title: row.title, dueDate: row.due_date, status: row.status,
+    completedDate: row.completed_date || undefined,
+    documentUrl: row.document_url || undefined, notes: row.notes || undefined,
+    reminderDays: row.reminder_days || [30, 14, 7, 1],
+  };
+}
+
+function mapSchool(row: DbRow): School {
+  return {
+    id: row.id, name: row.name, program: row.program || undefined,
+    contactName: row.contact_name || undefined,
+    contactEmail: row.contact_email || undefined,
+    contactPhone: row.contact_phone || undefined,
+  };
+}
+
+function mapStudent(row: DbRow): Student {
+  return {
+    id: row.id, name: row.name, email: row.email || undefined,
+    phone: row.phone || undefined, schoolId: row.school_id,
+    programStart: row.program_start || undefined,
+    programEnd: row.program_end || undefined, status: row.status,
+    clinicalInstructorId: row.clinical_instructor_id || undefined,
+  };
+}
+
+function mapStudentPairing(row: DbRow): StudentPairing {
+  return {
+    id: row.id, studentId: row.student_id, techId: row.tech_id,
+    date: row.date, modality: row.modality || undefined,
+    assignedDuties: row.assigned_duties || undefined,
+    notes: row.notes || undefined,
+  };
+}
+
+function mapCompetency(row: DbRow): StudentCompetency {
+  return {
+    id: row.id, studentId: row.student_id, competencyName: row.competency_name,
+    modality: row.modality || undefined, status: row.status,
+    attempts: row.attempts, signedOffBy: row.signed_off_by || undefined,
+    signedOffAt: row.signed_off_at || undefined, notes: row.notes || undefined,
+  };
+}
+
+// --- Equipment ---
+
+export async function fetchEquipment(): Promise<Equipment[]> {
+  const { data, error } = await supabase.from('equipment').select('*').order('name');
+  if (error) throw new Error(`Failed to fetch equipment: ${error.message}`);
+  return (data || []).map(mapEquipment);
+}
+
+export async function createEquipment(eq: Omit<Equipment, 'id'>): Promise<Equipment> {
+  const { data, error } = await supabase.from('equipment').insert({
+    name: eq.name, asset_tag: eq.assetTag || null, modality: eq.modality,
+    location: eq.location, room_number: eq.roomNumber || null,
+    manufacturer: eq.manufacturer || null, model: eq.model || null,
+    serial_number: eq.serialNumber || null, status: eq.status,
+    notes: eq.notes || null, next_pm_due: eq.nextPmDue || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create equipment: ${error.message}`);
+  return mapEquipment(data);
+}
+
+export async function updateEquipment(id: string, updates: Partial<Equipment>): Promise<Equipment> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.name !== undefined) dbUpdates.name = updates.name;
+  if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.notes !== undefined) dbUpdates.notes = updates.notes;
+  if (updates.roomNumber !== undefined) dbUpdates.room_number = updates.roomNumber;
+  if (updates.nextPmDue !== undefined) dbUpdates.next_pm_due = updates.nextPmDue;
+  const { data, error } = await supabase.from('equipment').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update equipment: ${error.message}`);
+  return mapEquipment(data);
+}
+
+// --- Service Requests ---
+
+export async function fetchServiceRequests(equipmentId?: string): Promise<ServiceRequest[]> {
+  let query = supabase.from('service_requests').select('*').order('created_at', { ascending: false });
+  if (equipmentId) query = query.eq('equipment_id', equipmentId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch service requests: ${error.message}`);
+  return (data || []).map(mapServiceRequest);
+}
+
+export async function createServiceRequest(sr: Omit<ServiceRequest, 'id' | 'createdAt'>): Promise<ServiceRequest> {
+  const { data, error } = await supabase.from('service_requests').insert({
+    equipment_id: sr.equipmentId, reported_by: sr.reportedBy,
+    assigned_to: sr.assignedTo || null, title: sr.title,
+    description: sr.description, priority: sr.priority, status: sr.status,
+    biomed_ticket: sr.biomedTicket || null, vendor_ref: sr.vendorRef || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create service request: ${error.message}`);
+  return mapServiceRequest(data);
+}
+
+export async function updateServiceRequest(id: string, updates: Partial<ServiceRequest>): Promise<ServiceRequest> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.resolution !== undefined) dbUpdates.resolution = updates.resolution;
+  if (updates.assignedTo !== undefined) dbUpdates.assigned_to = updates.assignedTo;
+  if (updates.priority !== undefined) dbUpdates.priority = updates.priority;
+  if (updates.resolvedAt !== undefined) dbUpdates.resolved_at = updates.resolvedAt;
+  const { data, error } = await supabase.from('service_requests').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update service request: ${error.message}`);
+  return mapServiceRequest(data);
+}
+
+export async function fetchServiceRequestComments(srId: string): Promise<ServiceRequestComment[]> {
+  const { data, error } = await supabase.from('service_request_comments').select('*')
+    .eq('service_request_id', srId).order('created_at');
+  if (error) throw new Error(`Failed to fetch comments: ${error.message}`);
+  return (data || []).map((r: DbRow) => ({
+    id: r.id, serviceRequestId: r.service_request_id, authorId: r.author_id,
+    body: r.body, isBiomed: r.is_biomed, createdAt: r.created_at,
+  }));
+}
+
+export async function createServiceRequestComment(comment: Omit<ServiceRequestComment, 'id' | 'createdAt'>): Promise<ServiceRequestComment> {
+  const { data, error } = await supabase.from('service_request_comments').insert({
+    service_request_id: comment.serviceRequestId, author_id: comment.authorId,
+    body: comment.body, is_biomed: comment.isBiomed,
+  }).select().single();
+  if (error) throw new Error(`Failed to create comment: ${error.message}`);
+  return { id: data.id, serviceRequestId: data.service_request_id, authorId: data.author_id,
+    body: data.body, isBiomed: data.is_biomed, createdAt: data.created_at };
+}
+
+// --- Callouts ---
+
+export async function fetchCallouts(dateRange?: { start: string; end: string }): Promise<Callout[]> {
+  let query = supabase.from('callouts').select('*').order('date', { ascending: false });
+  if (dateRange) { query = query.gte('date', dateRange.start).lte('date', dateRange.end); }
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch callouts: ${error.message}`);
+  return (data || []).map(mapCallout);
+}
+
+export async function createCallout(callout: Omit<Callout, 'id' | 'reportedAt'>): Promise<Callout> {
+  const { data, error } = await supabase.from('callouts').insert({
+    employee_id: callout.employeeId, shift_id: callout.shiftId || null,
+    type: callout.type, date: callout.date,
+    reported_by: callout.reportedBy || null, notes: callout.notes || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create callout: ${error.message}`);
+  return mapCallout(data);
+}
+
+// --- On-Call ---
+
+export async function fetchOnCallAssignments(dateRange?: { start: string; end: string }): Promise<OnCallAssignment[]> {
+  let query = supabase.from('oncall_assignments').select('*').order('start_datetime');
+  if (dateRange) {
+    query = query.gte('start_datetime', dateRange.start).lte('end_datetime', dateRange.end);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch on-call assignments: ${error.message}`);
+  return (data || []).map(mapOnCall);
+}
+
+export async function createOnCallAssignment(oc: Omit<OnCallAssignment, 'id'>): Promise<OnCallAssignment> {
+  const { data, error } = await supabase.from('oncall_assignments').insert({
+    employee_id: oc.employeeId, modality: oc.modality || null,
+    start_datetime: oc.startDatetime, end_datetime: oc.endDatetime,
+    status: oc.status, notes: oc.notes || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create on-call assignment: ${error.message}`);
+  return mapOnCall(data);
+}
+
+export async function updateOnCallStatus(id: string, status: OnCallAssignment['status']): Promise<OnCallAssignment> {
+  const updates: Record<string, unknown> = { status };
+  if (status === 'ACTIVATED') updates.activated_at = new Date().toISOString();
+  const { data, error } = await supabase.from('oncall_assignments').update(updates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update on-call: ${error.message}`);
+  return mapOnCall(data);
+}
+
+// --- Meetings ---
+
+export async function fetchMeetings(dateRange?: { start: string; end: string }): Promise<Meeting[]> {
+  let query = supabase.from('meetings').select('*').order('scheduled_start');
+  if (dateRange) {
+    query = query.gte('scheduled_start', dateRange.start).lte('scheduled_start', dateRange.end);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch meetings: ${error.message}`);
+  return (data || []).map(mapMeeting);
+}
+
+export async function createMeeting(m: Omit<Meeting, 'id'>): Promise<Meeting> {
+  const { data, error } = await supabase.from('meetings').insert({
+    title: m.title, type: m.type, modality: m.modality || null,
+    scheduled_start: m.scheduledStart, scheduled_end: m.scheduledEnd,
+    location: m.location || null, virtual_link: m.virtualLink || null,
+    agenda: m.agenda || null, created_by: m.createdBy,
+    recurring_rule: m.recurringRule || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create meeting: ${error.message}`);
+  return mapMeeting(data);
+}
+
+export async function updateMeeting(id: string, updates: Partial<Meeting>): Promise<Meeting> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.title !== undefined) dbUpdates.title = updates.title;
+  if (updates.agenda !== undefined) dbUpdates.agenda = updates.agenda;
+  if (updates.minutes !== undefined) dbUpdates.minutes = updates.minutes;
+  if (updates.location !== undefined) dbUpdates.location = updates.location;
+  if (updates.virtualLink !== undefined) dbUpdates.virtual_link = updates.virtualLink;
+  const { data, error } = await supabase.from('meetings').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update meeting: ${error.message}`);
+  return mapMeeting(data);
+}
+
+export async function fetchMeetingAttendees(meetingId: string): Promise<MeetingAttendee[]> {
+  const { data, error } = await supabase.from('meeting_attendees').select('*').eq('meeting_id', meetingId);
+  if (error) throw new Error(`Failed to fetch attendees: ${error.message}`);
+  return (data || []).map((r: DbRow) => ({
+    id: r.id, meetingId: r.meeting_id, employeeId: r.employee_id,
+    rsvp: r.rsvp, attended: r.attended,
+  }));
+}
+
+export async function upsertMeetingAttendee(meetingId: string, employeeId: string, rsvp: string): Promise<void> {
+  const { error } = await supabase.from('meeting_attendees').upsert(
+    { meeting_id: meetingId, employee_id: employeeId, rsvp },
+    { onConflict: 'meeting_id,employee_id' }
+  );
+  if (error) throw new Error(`Failed to upsert attendee: ${error.message}`);
+}
+
+// --- Break Schedules ---
+
+export async function fetchBreakSchedules(date: string): Promise<BreakSchedule[]> {
+  const { data, error } = await supabase.from('break_schedules').select('*')
+    .eq('date', date).order('start_time');
+  if (error) throw new Error(`Failed to fetch break schedules: ${error.message}`);
+  return (data || []).map(mapBreak);
+}
+
+export async function createBreakSchedule(b: Omit<BreakSchedule, 'id'>): Promise<BreakSchedule> {
+  const { data, error } = await supabase.from('break_schedules').insert({
+    employee_id: b.employeeId, shift_id: b.shiftId || null,
+    date: b.date, break_type: b.breakType,
+    start_time: b.startTime, end_time: b.endTime,
+  }).select().single();
+  if (error) throw new Error(`Failed to create break schedule: ${error.message}`);
+  return mapBreak(data);
+}
+
+export async function deleteBreakSchedule(id: string): Promise<void> {
+  const { error } = await supabase.from('break_schedules').delete().eq('id', id);
+  if (error) throw new Error(`Failed to delete break schedule: ${error.message}`);
+}
+
+// --- Deadlines ---
+
+export async function fetchDeadlines(employeeId?: string): Promise<EmployeeDeadline[]> {
+  let query = supabase.from('employee_deadlines').select('*').order('due_date');
+  if (employeeId) query = query.eq('employee_id', employeeId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch deadlines: ${error.message}`);
+  return (data || []).map(mapDeadline);
+}
+
+export async function createDeadline(d: Omit<EmployeeDeadline, 'id'>): Promise<EmployeeDeadline> {
+  const { data, error } = await supabase.from('employee_deadlines').insert({
+    employee_id: d.employeeId, category: d.category, title: d.title,
+    due_date: d.dueDate, status: d.status, reminder_days: d.reminderDays,
+    notes: d.notes || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create deadline: ${error.message}`);
+  return mapDeadline(data);
+}
+
+export async function updateDeadline(id: string, updates: Partial<EmployeeDeadline>): Promise<EmployeeDeadline> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.completedDate !== undefined) dbUpdates.completed_date = updates.completedDate;
+  if (updates.notes !== undefined) dbUpdates.notes = updates.notes;
+  if (updates.dueDate !== undefined) dbUpdates.due_date = updates.dueDate;
+  const { data, error } = await supabase.from('employee_deadlines').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update deadline: ${error.message}`);
+  return mapDeadline(data);
+}
+
+// --- Schools ---
+
+export async function fetchSchools(): Promise<School[]> {
+  const { data, error } = await supabase.from('schools').select('*').order('name');
+  if (error) throw new Error(`Failed to fetch schools: ${error.message}`);
+  return (data || []).map(mapSchool);
+}
+
+export async function createSchool(s: Omit<School, 'id'>): Promise<School> {
+  const { data, error } = await supabase.from('schools').insert({
+    name: s.name, program: s.program || null,
+    contact_name: s.contactName || null, contact_email: s.contactEmail || null,
+    contact_phone: s.contactPhone || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create school: ${error.message}`);
+  return mapSchool(data);
+}
+
+// --- Students ---
+
+export async function fetchStudents(schoolId?: string): Promise<Student[]> {
+  let query = supabase.from('students').select('*').order('name');
+  if (schoolId) query = query.eq('school_id', schoolId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch students: ${error.message}`);
+  return (data || []).map(mapStudent);
+}
+
+export async function createStudent(s: Omit<Student, 'id'>): Promise<Student> {
+  const { data, error } = await supabase.from('students').insert({
+    name: s.name, email: s.email || null, phone: s.phone || null,
+    school_id: s.schoolId, program_start: s.programStart || null,
+    program_end: s.programEnd || null, status: s.status,
+    clinical_instructor_id: s.clinicalInstructorId || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create student: ${error.message}`);
+  return mapStudent(data);
+}
+
+export async function updateStudent(id: string, updates: Partial<Student>): Promise<Student> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.clinicalInstructorId !== undefined) dbUpdates.clinical_instructor_id = updates.clinicalInstructorId;
+  if (updates.name !== undefined) dbUpdates.name = updates.name;
+  const { data, error } = await supabase.from('students').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update student: ${error.message}`);
+  return mapStudent(data);
+}
+
+// --- Student Pairings ---
+
+export async function fetchStudentPairings(date?: string): Promise<StudentPairing[]> {
+  let query = supabase.from('student_pairings').select('*').order('date');
+  if (date) query = query.eq('date', date);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch student pairings: ${error.message}`);
+  return (data || []).map(mapStudentPairing);
+}
+
+export async function createStudentPairing(p: Omit<StudentPairing, 'id'>): Promise<StudentPairing> {
+  const { data, error } = await supabase.from('student_pairings').insert({
+    student_id: p.studentId, tech_id: p.techId, date: p.date,
+    modality: p.modality || null, assigned_duties: p.assignedDuties || null,
+    notes: p.notes || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to create student pairing: ${error.message}`);
+  return mapStudentPairing(data);
+}
+
+// --- Student Competencies ---
+
+export async function fetchStudentCompetencies(studentId: string): Promise<StudentCompetency[]> {
+  const { data, error } = await supabase.from('student_competencies').select('*')
+    .eq('student_id', studentId).order('competency_name');
+  if (error) throw new Error(`Failed to fetch competencies: ${error.message}`);
+  return (data || []).map(mapCompetency);
+}
+
+export async function createStudentCompetency(c: Omit<StudentCompetency, 'id'>): Promise<StudentCompetency> {
+  const { data, error } = await supabase.from('student_competencies').insert({
+    student_id: c.studentId, competency_name: c.competencyName,
+    modality: c.modality || null, status: c.status, attempts: c.attempts,
+  }).select().single();
+  if (error) throw new Error(`Failed to create competency: ${error.message}`);
+  return mapCompetency(data);
+}
+
+export async function updateStudentCompetency(id: string, updates: Partial<StudentCompetency>): Promise<StudentCompetency> {
+  const dbUpdates: Record<string, unknown> = {};
+  if (updates.status !== undefined) dbUpdates.status = updates.status;
+  if (updates.attempts !== undefined) dbUpdates.attempts = updates.attempts;
+  if (updates.signedOffBy !== undefined) dbUpdates.signed_off_by = updates.signedOffBy;
+  if (updates.signedOffAt !== undefined) dbUpdates.signed_off_at = updates.signedOffAt;
+  if (updates.notes !== undefined) dbUpdates.notes = updates.notes;
+  const { data, error } = await supabase.from('student_competencies').update(dbUpdates).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update competency: ${error.message}`);
+  return mapCompetency(data);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Bulletin Board
+// ═══════════════════════════════════════════════════════════════
+
+function mapBulletinPost(row: DbRow): BulletinPost {
+  return {
+    id: row.id,
+    orgId: row.org_id || undefined,
+    departmentId: row.department_id || undefined,
+    category: row.category,
+    title: row.title,
+    body: row.body,
+    authorId: row.author_id,
+    authorRole: row.author_role || undefined,
+    status: row.status,
+    boardStatus: row.board_status || undefined,
+    createdAt: row.created_at,
+    publishedAt: row.published_at || undefined,
+    updatedAt: row.updated_at || undefined,
+    archivedAt: row.archived_at || undefined,
+    approvedBy: row.approved_by || undefined,
+    audience: row.audience || undefined,
+    attachments: row.attachments || undefined,
+    priority: row.priority,
+    pinUntil: row.pin_until || undefined,
+    effectiveAt: row.effective_at || undefined,
+    expiresAt: row.expires_at || undefined,
+    requiresAck: row.requires_ack,
+    allowComments: row.allow_comments,
+    allowReactions: row.allow_reactions,
+    linkedEntityType: row.linked_entity_type || undefined,
+    linkedEntityId: row.linked_entity_id || undefined,
+    acks: [],
+    reactions: [],
+    commentCount: 0,
+  };
+}
+
+function bulletinPostToRow(p: Partial<BulletinPost>): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  if (p.orgId !== undefined) r.org_id = p.orgId;
+  if (p.departmentId !== undefined) r.department_id = p.departmentId;
+  if (p.category !== undefined) r.category = p.category;
+  if (p.title !== undefined) r.title = p.title;
+  if (p.body !== undefined) r.body = p.body;
+  if (p.authorId !== undefined) r.author_id = p.authorId;
+  if (p.authorRole !== undefined) r.author_role = p.authorRole;
+  if (p.status !== undefined) r.status = p.status;
+  if (p.boardStatus !== undefined) r.board_status = p.boardStatus;
+  if (p.publishedAt !== undefined) r.published_at = p.publishedAt;
+  if (p.archivedAt !== undefined) r.archived_at = p.archivedAt;
+  if (p.approvedBy !== undefined) r.approved_by = p.approvedBy;
+  if (p.audience !== undefined) r.audience = p.audience;
+  if (p.attachments !== undefined) r.attachments = p.attachments;
+  if (p.priority !== undefined) r.priority = p.priority;
+  if (p.pinUntil !== undefined) r.pin_until = p.pinUntil;
+  if (p.effectiveAt !== undefined) r.effective_at = p.effectiveAt;
+  if (p.expiresAt !== undefined) r.expires_at = p.expiresAt;
+  if (p.requiresAck !== undefined) r.requires_ack = p.requiresAck;
+  if (p.allowComments !== undefined) r.allow_comments = p.allowComments;
+  if (p.allowReactions !== undefined) r.allow_reactions = p.allowReactions;
+  if (p.linkedEntityType !== undefined) r.linked_entity_type = p.linkedEntityType;
+  if (p.linkedEntityId !== undefined) r.linked_entity_id = p.linkedEntityId;
+  return r;
+}
+
+// --- Posts ---
+
+export async function fetchBulletinPosts(): Promise<BulletinPost[]> {
+  const { data, error } = await supabase
+    .from('bulletin_posts')
+    .select('*')
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Failed to fetch bulletin posts: ${error.message}`);
+  const posts = (data || []).map(mapBulletinPost);
+
+  if (posts.length === 0) return posts;
+
+  const ids = posts.map(p => p.id);
+
+  const [acksRes, reactionsRes, commentsRes] = await Promise.all([
+    supabase.from('bulletin_acks').select('post_id, user_id, acked_at').in('post_id', ids),
+    supabase.from('bulletin_reactions').select('post_id, user_id, emoji').in('post_id', ids),
+    supabase.from('bulletin_comments').select('post_id').in('post_id', ids),
+  ]);
+
+  const acksByPost = new Map<string, BulletinAck[]>();
+  for (const row of (acksRes.data || []) as DbRow[]) {
+    const list = acksByPost.get(row.post_id) || [];
+    list.push({ userId: row.user_id, ackedAt: row.acked_at });
+    acksByPost.set(row.post_id, list);
+  }
+
+  const reactionsByPost = new Map<string, BulletinReaction[]>();
+  for (const row of (reactionsRes.data || []) as DbRow[]) {
+    const list = reactionsByPost.get(row.post_id) || [];
+    list.push({ userId: row.user_id, emoji: row.emoji });
+    reactionsByPost.set(row.post_id, list);
+  }
+
+  const commentCountByPost = new Map<string, number>();
+  for (const row of (commentsRes.data || []) as DbRow[]) {
+    commentCountByPost.set(row.post_id, (commentCountByPost.get(row.post_id) || 0) + 1);
+  }
+
+  return posts.map(p => ({
+    ...p,
+    acks: acksByPost.get(p.id) || [],
+    reactions: reactionsByPost.get(p.id) || [],
+    commentCount: commentCountByPost.get(p.id) || 0,
+  }));
+}
+
+export async function createBulletinPost(post: Partial<BulletinPost>): Promise<BulletinPost> {
+  const row = bulletinPostToRow(post);
+  const { data, error } = await supabase.from('bulletin_posts').insert(row).select().single();
+  if (error) throw new Error(`Failed to create bulletin post: ${error.message}`);
+  return mapBulletinPost(data);
+}
+
+export async function updateBulletinPost(id: string, updates: Partial<BulletinPost>): Promise<BulletinPost> {
+  const row = bulletinPostToRow(updates);
+  const { data, error } = await supabase.from('bulletin_posts').update(row).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update bulletin post: ${error.message}`);
+  return mapBulletinPost(data);
+}
+
+export async function archiveBulletinPost(id: string): Promise<BulletinPost> {
+  return updateBulletinPost(id, {
+    status: 'ARCHIVED',
+    boardStatus: 'CLEARED',
+    archivedAt: new Date().toISOString(),
+  });
+}
+
+export async function pinBulletinPost(id: string, pinUntil: string | null): Promise<BulletinPost> {
+  const { data, error } = await supabase
+    .from('bulletin_posts')
+    .update({ pin_until: pinUntil })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to pin bulletin post: ${error.message}`);
+  return mapBulletinPost(data);
+}
+
+export async function publishBulletinPost(id: string, approvedBy?: string): Promise<BulletinPost> {
+  return updateBulletinPost(id, {
+    status: 'PUBLISHED',
+    boardStatus: 'ACTIVE',
+    publishedAt: new Date().toISOString(),
+    approvedBy,
+  });
+}
+
+// --- Acks ---
+
+export async function ackBulletinPost(postId: string, userId: string): Promise<BulletinAck> {
+  const { data, error } = await supabase
+    .from('bulletin_acks')
+    .upsert({ post_id: postId, user_id: userId }, { onConflict: 'post_id,user_id' })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to ack bulletin post: ${error.message}`);
+  return { userId: data.user_id, ackedAt: data.acked_at };
+}
+
+// --- Reactions ---
+
+export async function toggleBulletinReaction(
+  postId: string,
+  userId: string,
+  emoji: BulletinReaction['emoji']
+): Promise<BulletinReaction | null> {
+  // Fetch current reaction for this user on this post
+  const { data: existing, error: selErr } = await supabase
+    .from('bulletin_reactions')
+    .select('emoji')
+    .eq('post_id', postId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (selErr) throw new Error(`Failed to read reaction: ${selErr.message}`);
+
+  if (existing && existing.emoji === emoji) {
+    // Same emoji → remove (toggle off)
+    const { error } = await supabase
+      .from('bulletin_reactions')
+      .delete()
+      .eq('post_id', postId)
+      .eq('user_id', userId);
+    if (error) throw new Error(`Failed to remove reaction: ${error.message}`);
+    return null;
+  }
+
+  // Upsert replaces any existing reaction
+  const { data, error } = await supabase
+    .from('bulletin_reactions')
+    .upsert({ post_id: postId, user_id: userId, emoji }, { onConflict: 'post_id,user_id' })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to set reaction: ${error.message}`);
+  return { userId: data.user_id, emoji: data.emoji };
+}
+
+// --- Comments ---
+
+export async function fetchBulletinComments(postId: string): Promise<BulletinComment[]> {
+  const { data, error } = await supabase
+    .from('bulletin_comments')
+    .select('*')
+    .eq('post_id', postId)
+    .order('created_at');
+  if (error) throw new Error(`Failed to fetch comments: ${error.message}`);
+  return (data || []).map((r: DbRow) => ({
+    id: r.id, postId: r.post_id, authorId: r.author_id,
+    body: r.body, createdAt: r.created_at,
+  }));
+}
+
+export async function createBulletinComment(
+  comment: Omit<BulletinComment, 'id' | 'createdAt'>
+): Promise<BulletinComment> {
+  const { data, error } = await supabase
+    .from('bulletin_comments')
+    .insert({ post_id: comment.postId, author_id: comment.authorId, body: comment.body })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to create comment: ${error.message}`);
+  return {
+    id: data.id, postId: data.post_id, authorId: data.author_id,
+    body: data.body, createdAt: data.created_at,
+  };
+}
+
+// ============================================================================
+// Stock Alerts — dept-scoped supply heads-up feed.
+// RLS guarantees callers only see their own department; we still pass
+// `department` for index selectivity and as a belt-and-suspenders filter.
+// ============================================================================
+
+function mapStockAlert(row: DbRow): StockAlert {
+  return {
+    id: row.id,
+    itemName: row.item_name,
+    severity: row.severity as StockAlertSeverity,
+    modality: (row.modality as Modality | null) || undefined,
+    department: row.department,
+    location: row.location || undefined,
+    notes: row.notes || undefined,
+    status: row.status,
+    postedBy: row.posted_by,
+    postedAt: row.posted_at,
+    acknowledgedBy: row.acknowledged_by || undefined,
+    acknowledgedAt: row.acknowledged_at || undefined,
+    resolvedBy: row.resolved_by || undefined,
+    resolvedAt: row.resolved_at || undefined,
+    resolutionNote: row.resolution_note || undefined,
+  };
+}
+
+export async function fetchStockAlerts(department?: string): Promise<StockAlert[]> {
+  let query = supabase.from('stock_alerts').select('*').order('posted_at', { ascending: false });
+  if (department) query = query.eq('department', department);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch stock alerts: ${error.message}`);
+  return (data || []).map(mapStockAlert);
+}
+
+export interface CreateStockAlertPayload {
+  itemName: string;
+  severity: StockAlertSeverity;
+  department: string;
+  modality?: Modality;
+  location?: string;
+  notes?: string;
+  postedBy: string;
+}
+
+export async function createStockAlert(payload: CreateStockAlertPayload): Promise<StockAlert> {
+  const { data, error } = await supabase
+    .from('stock_alerts')
+    .insert({
+      item_name: payload.itemName.trim(),
+      severity: payload.severity,
+      department: payload.department,
+      modality: payload.modality || null,
+      location: payload.location?.trim() || null,
+      notes: payload.notes?.trim() || null,
+      posted_by: payload.postedBy,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to create stock alert: ${error.message}`);
+  return mapStockAlert(data);
+}
+
+export async function acknowledgeStockAlert(id: string, userId: string): Promise<StockAlert> {
+  // Trigger stamps acknowledged_at; we set acknowledged_by explicitly.
+  const { data, error } = await supabase
+    .from('stock_alerts')
+    .update({ status: 'ACKNOWLEDGED', acknowledged_by: userId })
+    .eq('id', id)
+    .eq('status', 'OPEN') // guard: only OPEN -> ACKNOWLEDGED
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to acknowledge stock alert: ${error.message}`);
+  return mapStockAlert(data);
+}
+
+export async function resolveStockAlert(
+  id: string,
+  userId: string,
+  resolutionNote?: string,
+): Promise<StockAlert> {
+  const { data, error } = await supabase
+    .from('stock_alerts')
+    .update({
+      status: 'RESOLVED',
+      resolved_by: userId,
+      resolution_note: resolutionNote?.trim() || null,
+    })
+    .eq('id', id)
+    .neq('status', 'RESOLVED') // idempotency guard
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to resolve stock alert: ${error.message}`);
+  return mapStockAlert(data);
+}
+
+export async function deleteStockAlert(id: string): Promise<void> {
+  // RLS restricts this to managers/leads.
+  const { error } = await supabase.from('stock_alerts').delete().eq('id', id);
+  if (error) throw new Error(`Failed to delete stock alert: ${error.message}`);
+}
+
+// ============================================================================
+// Social Lounge — rooms, memberships, posts, reactions, reports.
+// Privacy is RLS-enforced: membership is the gate. Managers do NOT get a
+// cross-room "peek" except through the moderate_fetch_post RPC (and only on
+// posts with an OPEN report against them). DMs are always two-party.
+// ============================================================================
+
+function mapSocialRoom(row: DbRow): SocialRoom {
+  return {
+    id: row.id,
+    orgId: row.org_id || undefined,
+    departmentId: row.department_id || undefined,
+    type: row.type as SocialRoomType,
+    name: row.name,
+    description: row.description || undefined,
+    modality: (row.modality as Modality | null) || undefined,
+    shiftPattern: (row.shift_pattern as SocialRoom['shiftPattern']) || undefined,
+    dmMemberIds: row.dm_member_ids ? (row.dm_member_ids as [string, string]) : undefined,
+    retentionDays: row.retention_days,
+    quietHoursStart: row.quiet_hours_start || undefined,
+    quietHoursEnd: row.quiet_hours_end || undefined,
+    createdAt: row.created_at,
+    archivedAt: row.archived_at || undefined,
+  };
+}
+
+function mapSocialMembership(row: DbRow): SocialMembership {
+  return {
+    roomId: row.room_id,
+    userId: row.user_id,
+    role: row.role as SocialMembership['role'],
+    joinedAt: row.joined_at,
+    mutedUntil: row.muted_until || undefined,
+    lastReadAt: row.last_read_at || undefined,
+    notificationsEnabled: row.notifications_enabled,
+  };
+}
+
+function mapSocialReaction(row: DbRow): SocialReaction {
+  return {
+    postId: row.post_id,
+    userId: row.user_id,
+    emoji: row.emoji as SocialReactionEmoji,
+    createdAt: row.created_at,
+  };
+}
+
+function mapSocialPost(row: DbRow, reactions: SocialReaction[] = []): SocialPost {
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    parentPostId: row.parent_post_id || undefined,
+    authorId: row.author_id,
+    kind: row.kind as SocialPostKind,
+    body: row.body || undefined,
+    payload: row.payload || undefined,
+    mentions: row.mentions || undefined,
+    hashtags: row.hashtags || undefined,
+    createdAt: row.created_at,
+    editedAt: row.edited_at || undefined,
+    deletedAt: row.deleted_at || undefined,
+    archivedAt: row.archived_at || undefined,
+    replyCount: row.reply_count ?? undefined,
+    reactions,
+  };
+}
+
+function mapSocialReport(row: DbRow): SocialReport {
+  return {
+    id: row.id,
+    postId: row.post_id,
+    reporterId: row.reporter_id,
+    reason: row.reason,
+    status: row.status,
+    resolvedBy: row.resolved_by || undefined,
+    resolvedAt: row.resolved_at || undefined,
+    createdAt: row.created_at,
+  } as SocialReport;
+}
+
+// --- Rooms ---
+
+/** Fetch rooms the caller is a member of. RLS already filters to member rooms. */
+export async function fetchSocialRooms(): Promise<SocialRoom[]> {
+  const { data, error } = await supabase
+    .from('social_rooms')
+    .select('*')
+    .is('archived_at', null)
+    .order('type', { ascending: true })
+    .order('name', { ascending: true });
+  if (error) throw new Error(`Failed to fetch social rooms: ${error.message}`);
+  return (data || []).map(mapSocialRoom);
+}
+
+/**
+ * Create a DM room between two employees. RLS requires the caller to be one
+ * of the two members. Idempotent lookup first — returns existing DM if the
+ * same pair already has one.
+ */
+export async function findOrCreateDmRoom(
+  memberA: string,
+  memberB: string,
+): Promise<SocialRoom> {
+  const members = [memberA, memberB].sort() as [string, string];
+  const { data: existing } = await supabase
+    .from('social_rooms')
+    .select('*')
+    .eq('type', 'DM')
+    .contains('dm_member_ids', members)
+    .maybeSingle();
+  if (existing) return mapSocialRoom(existing);
+
+  const { data, error } = await supabase
+    .from('social_rooms')
+    .insert({
+      type: 'DM',
+      name: 'Direct Message',
+      dm_member_ids: members,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to create DM: ${error.message}`);
+  return mapSocialRoom(data);
+}
+
+// --- Memberships ---
+
+/** Fetch the caller's own memberships + memberships of rooms they belong to. */
+export async function fetchSocialMemberships(): Promise<SocialMembership[]> {
+  const { data, error } = await supabase.from('social_memberships').select('*');
+  if (error) throw new Error(`Failed to fetch memberships: ${error.message}`);
+  return (data || []).map(mapSocialMembership);
+}
+
+export async function joinSocialRoom(roomId: string, userId: string): Promise<SocialMembership> {
+  // RLS check_writes: user_id must match current_employee_id OR caller moderates the room.
+  const { data, error } = await supabase
+    .from('social_memberships')
+    .insert({ room_id: roomId, user_id: userId })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to join room: ${error.message}`);
+  return mapSocialMembership(data);
+}
+
+export async function leaveSocialRoom(roomId: string, userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('social_memberships')
+    .delete()
+    .eq('room_id', roomId)
+    .eq('user_id', userId);
+  if (error) throw new Error(`Failed to leave room: ${error.message}`);
+}
+
+export async function updateMembershipLastRead(roomId: string, userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('social_memberships')
+    .update({ last_read_at: new Date().toISOString() })
+    .eq('room_id', roomId)
+    .eq('user_id', userId);
+  if (error) throw new Error(`Failed to update last_read: ${error.message}`);
+}
+
+// --- Posts + reactions ---
+
+/**
+ * Fetch posts for a room with their reactions attached. RLS gates access by
+ * membership; a non-member gets an empty array (not an error).
+ *
+ * We deliberately fetch posts + reactions in two round-trips and stitch
+ * client-side — it's the standard Supabase pattern when you want typed rows
+ * without writing a view. Room sizes are small (chat-scale), so N+1 is fine.
+ */
+export async function fetchSocialPosts(roomId: string): Promise<SocialPost[]> {
+  const { data: postsData, error: postsErr } = await supabase
+    .from('social_posts')
+    .select('*')
+    .eq('room_id', roomId)
+    .is('deleted_at', null)
+    .is('archived_at', null)
+    .order('created_at', { ascending: true });
+  if (postsErr) throw new Error(`Failed to fetch posts: ${postsErr.message}`);
+  const posts = postsData || [];
+  if (posts.length === 0) return [];
+
+  const ids = posts.map((p: DbRow) => p.id);
+  const { data: reactionsData, error: rxErr } = await supabase
+    .from('social_reactions')
+    .select('*')
+    .in('post_id', ids);
+  if (rxErr) throw new Error(`Failed to fetch reactions: ${rxErr.message}`);
+
+  const rxByPost = new Map<string, SocialReaction[]>();
+  for (const r of (reactionsData || []) as DbRow[]) {
+    const rx = mapSocialReaction(r);
+    const list = rxByPost.get(rx.postId) || [];
+    list.push(rx);
+    rxByPost.set(rx.postId, list);
+  }
+  return posts.map((p: DbRow) => mapSocialPost(p, rxByPost.get(p.id) || []));
+}
+
+export interface CreateSocialPostPayload {
+  roomId: string;
+  authorId: string;
+  body?: string;
+  kind?: SocialPostKind;
+  parentPostId?: string;
+  payload?: Record<string, unknown>;
+  mentions?: string[];
+  hashtags?: string[];
+}
+
+export async function createSocialPost(input: CreateSocialPostPayload): Promise<SocialPost> {
+  const { data, error } = await supabase
+    .from('social_posts')
+    .insert({
+      room_id: input.roomId,
+      author_id: input.authorId,
+      kind: input.kind ?? 'TEXT',
+      body: input.body?.trim() || null,
+      parent_post_id: input.parentPostId || null,
+      payload: input.payload || null,
+      mentions: input.mentions || null,
+      hashtags: input.hashtags || null,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to create post: ${error.message}`);
+  return mapSocialPost(data, []);
+}
+
+/**
+ * Toggle a single emoji on a post. Multi-emoji per user is supported (unlike
+ * Bulletin Board which is one-per-user) — each (post, user, emoji) is unique.
+ */
+export async function toggleSocialReaction(
+  postId: string,
+  userId: string,
+  emoji: SocialReactionEmoji,
+): Promise<{ added: boolean }> {
+  const { data: existing } = await supabase
+    .from('social_reactions')
+    .select('id')
+    .eq('post_id', postId)
+    .eq('user_id', userId)
+    .eq('emoji', emoji)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase.from('social_reactions').delete().eq('id', existing.id);
+    if (error) throw new Error(`Failed to remove reaction: ${error.message}`);
+    return { added: false };
+  }
+
+  const { error } = await supabase
+    .from('social_reactions')
+    .insert({ post_id: postId, user_id: userId, emoji });
+  if (error) throw new Error(`Failed to add reaction: ${error.message}`);
+  return { added: true };
+}
+
+// --- Reports (moderation) ---
+
+export async function reportSocialPost(
+  postId: string,
+  reporterId: string,
+  reason: string,
+): Promise<SocialReport> {
+  const { data, error } = await supabase
+    .from('social_reports')
+    .insert({ post_id: postId, reporter_id: reporterId, reason })
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to report post: ${error.message}`);
+  return mapSocialReport(data);
+}
+
+/**
+ * Manager-only: fetch a reported post via the SECURITY DEFINER RPC. This is
+ * the ONLY way a manager can view a post they're not otherwise entitled to
+ * see (DMs included), and only works while an OPEN report exists on it.
+ */
+export async function moderateFetchPost(postId: string): Promise<SocialPost | null> {
+  const { data, error } = await supabase.rpc('social_moderate_fetch_post', { _post_id: postId });
+  if (error) throw new Error(`Moderation fetch failed: ${error.message}`);
+  if (!data || (Array.isArray(data) && data.length === 0)) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  return mapSocialPost(row, []);
+}
+
+/**
+ * Manager/lead: list all OPEN reports, newest first. RLS already gates
+ * visibility (reporters see their own; managers see everything).
+ */
+export async function fetchOpenSocialReports(): Promise<SocialReport[]> {
+  const { data, error } = await supabase
+    .from('social_reports')
+    .select('*')
+    .eq('status', 'OPEN')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Failed to fetch reports: ${error.message}`);
+  return (data || []).map(mapSocialReport);
+}
+
+export type SocialReportResolution = 'REVIEWED' | 'ACTIONED' | 'DISMISSED';
+
+/**
+ * Manager/lead: resolve a report. RLS `social_reports_update` policy gates this
+ * to is_manager_or_lead() only. The trigger of moving the status off 'OPEN'
+ * also invalidates the `social_moderate_fetch_post` RPC for this post, so the
+ * manager loses peek access once the queue is cleared.
+ */
+export async function resolveSocialReport(
+  reportId: string,
+  status: SocialReportResolution,
+  resolvedBy: string,
+): Promise<SocialReport> {
+  const { data, error } = await supabase
+    .from('social_reports')
+    .update({ status, resolved_by: resolvedBy, resolved_at: new Date().toISOString() })
+    .eq('id', reportId)
+    .select()
+    .single();
+  if (error) throw new Error(`Failed to resolve report: ${error.message}`);
+  return mapSocialReport(data);
 }
