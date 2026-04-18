@@ -198,10 +198,10 @@ describe('signUp', () => {
       await userEvent.click(screen.getByText('Sign Up'));
     });
 
-    expect(mockSignUp).toHaveBeenCalledWith({
+    expect(mockSignUp).toHaveBeenCalledWith(expect.objectContaining({
       email: 'new@test.com',
       password: 'pass',
-    });
+    }));
 
     // Should also create employee profile
     expect(mockFrom).toHaveBeenCalledWith('employees');

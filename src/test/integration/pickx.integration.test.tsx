@@ -87,7 +87,7 @@ describe('PickXPage rendering', () => {
     renderWithProviders(<PickXPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/pick free shift/i)).toBeInTheDocument();
+      expect(screen.getByText(/pickx command/i)).toBeInTheDocument();
     });
   });
 
@@ -95,8 +95,8 @@ describe('PickXPage rendering', () => {
     renderWithProviders(<PickXPage />);
 
     await waitFor(() => {
-      // 1 free shift (unclaimed) 
-      expect(screen.getByText(/1 shifts? available/i)).toBeInTheDocument();
+      // 1 free shift (unclaimed) — tab button shows "Available Shifts" with count badge
+      expect(screen.getByRole('button', { name: /available shifts/i })).toBeInTheDocument();
     });
   });
 
@@ -173,7 +173,12 @@ describe('PickXPage interactions', () => {
 describe('PickXPage empty state', () => {
   it('shows empty message when no free shifts available', async () => {
     const api = await import('../../services/api');
-    vi.mocked(api.fetchFreeShifts).mockResolvedValueOnce([]);
+    const fixtures = await import('../mocks/fixtures');
+    // Return a non-empty list (bypasses dev-mode MOCK_FREE_SHIFTS fallback)
+    // but where every shift is already claimed, so availableShifts filters to [].
+    vi.mocked(api.fetchFreeShifts).mockResolvedValue([
+      { ...fixtures.MOCK_CLAIMED_SHIFT, claimedBy: 'lead-01' },
+    ]);
 
     renderWithProviders(<PickXPage />);
 

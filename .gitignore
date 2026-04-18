@@ -34,3 +34,4 @@ coverage/
 # Local scratch / diagnostic logs
 tscerr.txt
 testrun.txt
+nf.txt
