@@ -324,7 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       return next;
     });
-  }, [updateSwapConfigMutation]);
+  }, [updateSwapConfigMutation, currentUserId]);
 
   const swapConfig = localSwapConfig;
 
@@ -453,9 +453,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   /* ─── private helpers ─── */
-  const addNotification = (notif: Omit<Notification, 'id' | 'read' | 'timestamp'>) => {
+  const addNotification = useCallback((notif: Omit<Notification, 'id' | 'read' | 'timestamp'>) => {
     createNotificationMutation.mutate({ ...notif, read: false });
-  };
+  }, [createNotificationMutation]);
 
   const generateICS = (exportShifts: Shift[]) => {
     let ics = [
@@ -971,7 +971,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [bulletinPostsQuery.data]);
 
   const bulletinPosts = localBulletinPosts;
-  const setBulletinPosts = setLocalBulletinPosts;
   const [composingBulletin, setComposingBulletin] = useState(false);
   const [viewingBulletinId, setViewingBulletinId] = useState<string | null>(null);
 
@@ -997,7 +996,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       commentCount: 0,
     };
     // Optimistic local update (also used for dev-bypass / mock mode)
-    setBulletinPosts(prev => [post, ...prev]);
+    setLocalBulletinPosts(prev => [post, ...prev]);
 
     // Best-effort DB persistence
     createBulletinMutation.mutate(post, {
@@ -1043,7 +1042,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const ackBulletin = useCallback((postId: string) => {
     if (!currentUser.id) return;
     const now = new Date().toISOString();
-    setBulletinPosts(prev => prev.map(p => {
+    setLocalBulletinPosts(prev => prev.map(p => {
       if (p.id !== postId) return p;
       const existing = p.acks ?? [];
       if (existing.some(a => a.userId === currentUser.id)) return p;
@@ -1064,7 +1063,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleBulletinReaction = useCallback((postId: string, emoji: BulletinReaction['emoji']) => {
     if (!currentUser.id) return;
-    setBulletinPosts(prev => prev.map(p => {
+    setLocalBulletinPosts(prev => prev.map(p => {
       if (p.id !== postId) return p;
       const existing = p.reactions ?? [];
       const mine = existing.find(r => r.userId === currentUser.id && r.emoji === emoji);
@@ -1082,7 +1081,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const archiveBulletin = useCallback((postId: string) => {
     if (!isSupervisor) return;
     const now = new Date().toISOString();
-    setBulletinPosts(prev => prev.map(p =>
+    setLocalBulletinPosts(prev => prev.map(p =>
       p.id === postId ? { ...p, status: 'ARCHIVED', archivedAt: now, boardStatus: 'CLEARED' } : p
     ));
     archiveBulletinMutation.mutate(postId, { onError: () => { /* stay local */ } });
@@ -1093,7 +1092,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const pinBulletin = useCallback((postId: string, pinUntilIso: string | null) => {
     if (!isSupervisor) return;
-    setBulletinPosts(prev => prev.map(p =>
+    setLocalBulletinPosts(prev => prev.map(p =>
       p.id === postId ? { ...p, pinUntil: pinUntilIso ?? undefined } : p
     ));
     pinBulletinMutation.mutate({ id: postId, pinUntil: pinUntilIso }, {

@@ -35,3 +35,7 @@ coverage/
 tscerr.txt
 testrun.txt
 nf.txt
+
+buildrun.txt
+lintrun.txt
+typerun.txt

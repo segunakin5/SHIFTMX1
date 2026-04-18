@@ -20,9 +20,7 @@ const ALL_MODALITIES: Modality[] = ['XRAY','CT','MRI','ULTRASOUND','NUC_MED','CA
 
 export default function ComposeBulletinModal() {
   const ctx = useAppContext();
-  if (!ctx.composingBulletin) return null;
-
-  const { currentUser, publishBulletin, setComposingBulletin, isSupervisor, swapConfig } = ctx;
+  const { currentUser, publishBulletin, setComposingBulletin, isSupervisor, swapConfig, composingBulletin } = ctx;
   const isStaff = !isSupervisor;
 
   const availableCategories = useMemo(
@@ -46,6 +44,8 @@ export default function ComposeBulletinModal() {
     const list: BBCategory[] = cfg ?? ['SAFETY', 'ANNOUNCEMENT', 'HOSPITAL', 'SOFTWARE'];
     return list.includes(category);
   }, [category, swapConfig]);
+
+  if (!composingBulletin) return null;
 
   const phiHits = detectPhi(`${title}\n${body}`);
   const titleOk = title.trim().length >= 5;

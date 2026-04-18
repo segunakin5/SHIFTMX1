@@ -34,8 +34,14 @@ export default function PickXPage() {
   const updateOnCall = useUpdateOnCallStatus();
 
   const isDevBypass = import.meta.env.VITE_DEV_BYPASS_AUTH === 'true';
-  const callouts = calloutsData.length > 0 ? calloutsData : isDevBypass ? MOCK_CALLOUTS : [];
-  const onCallAssignments = onCallData.length > 0 ? onCallData : isDevBypass ? MOCK_ONCALL : [];
+  const callouts = useMemo(
+    () => (calloutsData.length > 0 ? calloutsData : isDevBypass ? MOCK_CALLOUTS : []),
+    [calloutsData, isDevBypass],
+  );
+  const onCallAssignments = useMemo(
+    () => (onCallData.length > 0 ? onCallData : isDevBypass ? MOCK_ONCALL : []),
+    [onCallData, isDevBypass],
+  );
 
   const [tab, setTab] = useState<'available' | 'callouts' | 'oncall'>('available');
   const [coverageFilter, setCoverageFilter] = useState<'ALL' | CoverageKind>('ALL');

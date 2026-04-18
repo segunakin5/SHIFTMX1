@@ -33,16 +33,16 @@ export default function DashboardPage() {
       .filter(s => s.employeeId === currentUser.id && !s.status && s.date >= todayStr)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 7);
-  }, [shifts, todayStr]);
+  }, [shifts, todayStr, currentUser.id]);
 
   const myTodayShift = useMemo(
     () => shifts.find(s => s.employeeId === currentUser.id && s.date === todayStr && !s.status),
-    [shifts, todayStr],
+    [shifts, todayStr, currentUser.id],
   );
 
   const myTrades = useMemo(
     () => trades.filter(t => t.initiatorId === currentUser.id || t.targetEmployeeId === currentUser.id),
-    [trades],
+    [trades, currentUser.id],
   );
   const myPendingTrades = useMemo(
     () => myTrades.filter(t => t.status === TradeStatus.PROPOSED || t.status === TradeStatus.ACCEPTED_BY_B),
@@ -50,23 +50,23 @@ export default function DashboardPage() {
   );
   const myActionNeeded = useMemo(
     () => trades.filter(t => t.targetEmployeeId === currentUser.id && t.status === TradeStatus.PROPOSED),
-    [trades],
+    [trades, currentUser.id],
   );
 
   const myTimeOff = useMemo(
     () => timeOffRequests.filter(r => r.employeeId === currentUser.id),
-    [timeOffRequests],
+    [timeOffRequests, currentUser.id],
   );
   const myPendingRTO = useMemo(() => myTimeOff.filter(r => r.status === 'PENDING'), [myTimeOff]);
 
   const unreadCount = useMemo(
     () => notifications.filter(n => !n.read && n.recipientId === currentUser.id).length,
-    [notifications],
+    [notifications, currentUser.id],
   );
 
   const totalMyShifts = useMemo(
     () => shifts.filter(s => s.employeeId === currentUser.id && !s.status).length,
-    [shifts],
+    [shifts, currentUser.id],
   );
 
   const claimableFreeShifts = useMemo(
