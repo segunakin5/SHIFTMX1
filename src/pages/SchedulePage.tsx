@@ -2,6 +2,18 @@ import { Fragment } from 'react';
 import { useAppContext } from '../contexts/AppContext';
 import { DAYS } from '../../constants';
 
+const GROUP_STYLES: Record<string, { bar: string; text: string; bg: string; dot: string }> = {
+  TRAVELER:   { bar: 'bg-violet-500',  text: 'text-violet-700',  bg: 'bg-violet-50',  dot: 'bg-violet-500' },
+  STAFF:      { bar: 'bg-sky-500',     text: 'text-sky-700',     bg: 'bg-sky-50',     dot: 'bg-sky-500' },
+  LEAD:       { bar: 'bg-indigo-500',  text: 'text-indigo-700',  bg: 'bg-indigo-50',  dot: 'bg-indigo-500' },
+  MANAGEMENT: { bar: 'bg-rose-500',    text: 'text-rose-700',    bg: 'bg-rose-50',    dot: 'bg-rose-500' },
+  CI:         { bar: 'bg-teal-500',    text: 'text-teal-700',    bg: 'bg-teal-50',    dot: 'bg-teal-500' },
+  EVENING:    { bar: 'bg-amber-500',   text: 'text-amber-700',   bg: 'bg-amber-50',   dot: 'bg-amber-500' },
+  NIGHTS:     { bar: 'bg-slate-700',   text: 'text-slate-800',   bg: 'bg-slate-100',  dot: 'bg-slate-700' },
+  'PER DIEM': { bar: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50', dot: 'bg-emerald-500' },
+  OTHER:      { bar: 'bg-slate-400',   text: 'text-slate-600',   bg: 'bg-slate-50',   dot: 'bg-slate-400' },
+};
+
 export default function SchedulePage() {
   const {
     shifts, visibleDates, viewMode,
@@ -34,17 +46,22 @@ export default function SchedulePage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-[10px]">
-            {orderedGroupNames.map(groupName => (
+            {orderedGroupNames.map(groupName => {
+              const gs = GROUP_STYLES[groupName] || GROUP_STYLES.OTHER;
+              return (
               <Fragment key={groupName}>
-                <tr className="bg-slate-50/50 border-y border-slate-200">
-                  <td colSpan={visibleDates.length + 1} className="p-1.5 px-3 sticky left-0 z-10 font-black text-slate-400 bg-slate-50 uppercase tracking-widest text-[9px]">
-                    {groupName}
+                <tr className={`${gs.bg} border-y border-slate-200`}>
+                  <td colSpan={visibleDates.length + 1} className={`p-0 sticky left-0 z-10 ${gs.bg}`}>
+                    <div className="flex items-center gap-2 px-3 py-1.5">
+                      <span className={`w-1.5 h-4 rounded-full ${gs.bar}`}></span>
+                      <span className={`font-black uppercase tracking-widest text-[9px] ${gs.text}`}>{groupName}</span>
+                    </div>
                   </td>
                 </tr>
                 {groupedEmployees[groupName].map(emp => (
                   <tr key={emp.id} className="h-14 hover:bg-slate-50 transition-colors">
                     <td className="p-2 border-r border-slate-200 sticky left-0 z-10 bg-white hover:bg-slate-50 font-black text-slate-800 border-b border-slate-100 flex items-center gap-2">
-                      <div className="w-1 h-6 rounded-full bg-slate-200 shrink-0"></div>
+                      <div className={`w-1 h-6 rounded-full ${gs.dot} shrink-0`}></div>
                       <span className="truncate uppercase text-[11px] tracking-tight">{emp.name}</span>
                       {emp.id === currentUser.id && <span className="text-[7px] bg-indigo-600 text-white px-1 py-0.5 rounded font-black">YOU</span>}
                     </td>
@@ -105,7 +122,8 @@ export default function SchedulePage() {
                   </tr>
                 ))}
               </Fragment>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
