@@ -151,7 +151,10 @@ export default function EquipmentPage() {
   }, [equipment, filterMod, filterStatus]);
 
   const openRequests = useMemo(() => serviceRequests.filter(sr => sr.status !== 'RESOLVED'), [serviceRequests]);
-  const modalities = useMemo(() => [...new Set(equipment.map(e => e.modality))].sort(), [equipment]);
+  const modalities = useMemo(
+    () => Object.keys(MODALITY_LABELS) as Modality[],
+    []
+  );
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { OPERATIONAL: 0, DOWN: 0, PARTIAL: 0, MAINTENANCE: 0 };
