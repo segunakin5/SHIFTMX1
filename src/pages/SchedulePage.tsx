@@ -12,17 +12,20 @@ export default function SchedulePage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-white rounded-xl border border-slate-200 shadow-xl relative animate-in fade-in duration-500">
-      <div className="overflow-x-auto custom-scrollbar flex-1">
-        <table className="w-full border-collapse table-fixed min-w-full">
+      <div className="overflow-y-auto custom-scrollbar flex-1">
+        <table className="w-full border-collapse table-fixed">
           <thead className="sticky top-0 z-20">
             <tr className="bg-slate-50 border-b-2 border-slate-200 h-14">
-              <th className="w-48 min-w-[12rem] p-2 text-left border-r border-slate-200 bg-slate-50 sticky left-0 z-30 font-black text-slate-500 uppercase tracking-tighter text-[10px]">
-                Personnel Manifest
+              <th className={`${viewMode === 'month' ? 'w-28' : 'w-32'} p-2 text-left border-r border-slate-200 bg-slate-50 sticky left-0 z-30 font-black text-slate-500 uppercase tracking-tighter text-[10px] align-middle`}>
+                <div className="flex flex-col leading-tight">
+                  <span>Personnel</span>
+                  <span>Manifest</span>
+                </div>
               </th>
               {visibleDates.map(date => (
                 <th
                   key={date.toISOString()}
-                  className={`p-1 text-center border-r border-slate-200 font-black text-slate-600 uppercase tracking-tighter last:border-r-0 ${viewMode === 'month' ? 'w-10 text-[8px]' : 'w-32 text-[10px]'}`}
+                  className={`p-1 text-center border-r border-slate-200 font-black text-slate-600 uppercase tracking-tighter last:border-r-0 ${viewMode === 'month' ? 'text-[8px]' : 'text-[10px]'}`}
                 >
                   <div className="opacity-50">{DAYS[date.getDay()]}</div>
                   <div className={`mt-0.5 ${viewMode === 'month' ? 'text-[10px]' : 'text-xs'}`}>{date.getDate()}</div>
