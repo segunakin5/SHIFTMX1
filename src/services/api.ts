@@ -643,6 +643,7 @@ function mapStudent(row: DbRow): Student {
 function mapStudentPairing(row: DbRow): StudentPairing {
   return {
     id: row.id, studentId: row.student_id, techId: row.tech_id,
+    ciEmployeeId: row.tech_id,
     date: row.date, modality: row.modality || undefined,
     assignedDuties: row.assigned_duties || undefined,
     notes: row.notes || undefined,

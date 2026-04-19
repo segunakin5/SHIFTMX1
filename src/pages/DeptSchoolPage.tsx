@@ -211,10 +211,19 @@ export default function DeptSchoolPage() {
                 {myPairings.length > 0 && (
                   <div className="flex flex-wrap gap-2 mb-2">
                     {myPairings.map(p => {
-                      const ci = employees.find(e => e.id === p.ciEmployeeId);
+                      const ci = employees.find(e => e.id === (p.ciEmployeeId || p.techId));
                       return (
-                        <span key={p.id} className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-[9px] font-bold">
-                          <i className="fa-solid fa-user-tie mr-1"></i>{ci?.name || 'CI'}
+                        <span
+                          key={p.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg text-[10px] font-bold border border-indigo-100"
+                          title={ci ? `Clinical Instructor: ${ci.name}` : 'Clinical Instructor'}
+                        >
+                          <i className="fa-solid fa-user-tie"></i>
+                          <span className="text-slate-500 font-semibold uppercase tracking-wide">Student:</span>
+                          <span>{s.name}</span>
+                          <i className="fa-solid fa-arrow-right text-[8px] opacity-60"></i>
+                          <span className="text-slate-500 font-semibold uppercase tracking-wide">CI:</span>
+                          <span>{ci?.name || 'Unassigned'}</span>
                         </span>
                       );
                     })}
@@ -290,19 +299,21 @@ export default function DeptSchoolPage() {
             </div>
           ) : pairings.map(p => {
             const student = students.find(s => s.id === p.studentId);
-            const ci = employees.find(e => e.id === p.ciEmployeeId);
+            const ci = employees.find(e => e.id === (p.ciEmployeeId || p.techId));
             return (
               <div key={p.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                 <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
                   <i className="fa-solid fa-people-arrows"></i>
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 text-sm font-black text-slate-800">
-                    <span>{student?.name || 'Student'}</span>
-                    <i className="fa-solid fa-arrow-right text-[8px] text-slate-300"></i>
-                    <span className="text-indigo-600">{ci?.name || 'CI'}</span>
+                  <div className="flex items-center gap-2 text-sm font-black text-slate-800 flex-wrap">
+                    <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Student:</span>
+                    <span>{student?.name || 'Unknown'}</span>
+                    <i className="fa-solid fa-arrow-right text-[10px] text-slate-300 mx-1"></i>
+                    <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">CI:</span>
+                    <span className="text-indigo-600">{ci?.name || 'Unassigned'}</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 font-bold">{p.startDate} → {p.endDate || 'Ongoing'}</p>
+                  <p className="text-[10px] text-slate-400 font-bold">{p.startDate || p.date} → {p.endDate || 'Ongoing'}</p>
                 </div>
               </div>
             );
