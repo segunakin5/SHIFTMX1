@@ -37,26 +37,30 @@ alter table time_log_entries enable row level security;
 -- can update status/ack fields.
 create policy timelog_select on time_log_entries for select
   using (
-    employee_id = auth.uid()::text
-    or created_by  = auth.uid()::text
-    or exists (
+    exists (
       select 1 from employees e
-      where e.id = auth.uid()::text
-        and e.role in ('MANAGER','LEAD')
-        and (e.org_id is null or e.org_id = time_log_entries.org_id)
+      where e.auth_user_id = auth.uid()
+        and (
+          e.id = time_log_entries.employee_id
+          or e.id = time_log_entries.created_by
+          or (
+            e.role in ('MANAGER','LEAD')
+            and (e.org_id is null or e.org_id::text = time_log_entries.org_id)
+          )
+        )
     )
   );
 
 create policy timelog_insert on time_log_entries for insert
   with check (
-    created_by = auth.uid()::text
-    and (
-      employee_id = auth.uid()::text
-      or exists (
-        select 1 from employees e
-        where e.id = auth.uid()::text
-          and e.role in ('MANAGER','LEAD')
-      )
+    exists (
+      select 1 from employees e
+      where e.auth_user_id = auth.uid()
+        and e.id = time_log_entries.created_by
+        and (
+          e.id = time_log_entries.employee_id
+          or e.role in ('MANAGER','LEAD')
+        )
     )
   );
 
@@ -64,7 +68,7 @@ create policy timelog_update on time_log_entries for update
   using (
     exists (
       select 1 from employees e
-      where e.id = auth.uid()::text
+      where e.auth_user_id = auth.uid()
         and e.role in ('MANAGER','LEAD')
     )
   );

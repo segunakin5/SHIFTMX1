@@ -22,8 +22,9 @@ alter table employees add column if not exists birth_date date;
 alter table employees add column if not exists hire_date  date;
 
 -- Birthday lookup: match month+day, ignore year. Expression index keeps it cheap.
+-- Use an immutable int expression (MMDD) so Postgres allows it in an index.
 create index if not exists idx_employees_birth_mmdd
-  on employees ((to_char(birth_date, 'MM-DD')))
+  on employees ((extract(month from birth_date)::int * 100 + extract(day from birth_date)::int))
   where birth_date is not null;
 
 -- Anniversary lookup: same idea for hire_date anniversaries + welcome window.
