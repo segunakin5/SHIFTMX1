@@ -355,7 +355,7 @@ export default function EquipmentPage() {
               <p className="text-xs font-black text-sky-800 uppercase tracking-widest">Supply Heads-up</p>
               <p className="text-[10px] text-sky-700 font-bold mt-1 leading-relaxed">
                 Notice a consumable running low? Post a stock alert — the team and leadership get notified.
-                This is a heads-up feed, not a full inventory system. Central Supply integration is a future phase.
+                This is a heads-up feed, not a full inventory system.
               </p>
             </div>
             <button
