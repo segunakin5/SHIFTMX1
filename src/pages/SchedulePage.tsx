@@ -10,7 +10,7 @@ const GROUP_STYLES: Record<string, { bar: string; text: string; bg: string; dot:
   CI:         { bar: 'bg-teal-500',    text: 'text-teal-700',    bg: 'bg-teal-50',    dot: 'bg-teal-500' },
   EVENING:    { bar: 'bg-amber-500',   text: 'text-amber-700',   bg: 'bg-amber-50',   dot: 'bg-amber-500' },
   NIGHTS:     { bar: 'bg-slate-700',   text: 'text-slate-800',   bg: 'bg-slate-100',  dot: 'bg-slate-700' },
-  'PER DIEM': { bar: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50', dot: 'bg-emerald-500' },
+  'PER DIEM': { bar: 'bg-pink-500',    text: 'text-pink-700',    bg: 'bg-pink-50',    dot: 'bg-pink-500' },
   OTHER:      { bar: 'bg-slate-400',   text: 'text-slate-600',   bg: 'bg-slate-50',   dot: 'bg-slate-400' },
 };
 
