@@ -124,6 +124,13 @@ export default function AppLayout() {
       ...baseOptions,
     ];
     if (ctx.isSupervisor) {
+      const supervisorGiveAwayEligible = ctx.swapConfig.allowGiveAways
+        && shift.status !== 'OFF' && shift.status !== 'VAC' && shift.status !== 'SL'
+        && shift.coverageKind !== 'GIVEAWAY'
+        && shift.employeeId !== 'unassigned';
+      if (supervisorGiveAwayEligible) {
+        opts.push({ label: 'Give Away Shift', icon: 'fa-gift', onClick: () => ctx.handleInitiateGiveAway(shift.id) });
+      }
       opts.push({ label: 'Reassign Slot', icon: 'fa-user-pen', onClick: () => ctx.setAssigningShiftId(ctx.contextMenu.shiftId) });
     }
     return opts;

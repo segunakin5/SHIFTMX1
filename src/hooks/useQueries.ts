@@ -11,6 +11,7 @@ import type { Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification,
   School, Student, StudentPairing, StudentCompetency,
   BulletinPost, BulletinReaction, BulletinComment,
   SocialReactionEmoji } from '../../types';
+import type { EquipmentUpdate, EquipmentPostMode } from '../../types';
 
 // --- Query Keys ---
 export const queryKeys = {
@@ -299,6 +300,44 @@ export function useCreateServiceRequestComment() {
   return useMutation({
     mutationFn: (c: Omit<ServiceRequestComment, 'id' | 'createdAt'>) => api.createServiceRequestComment(c),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['serviceRequestComments'] }); },
+  });
+}
+
+// --- Equipment Updates (Status Board) ---
+
+export function useEquipmentUpdates(department?: string) {
+  return useQuery({
+    queryKey: ['equipmentUpdates', department ?? 'all'] as const,
+    queryFn: () => api.fetchEquipmentUpdates(department),
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useCreateEquipmentUpdate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (u: Omit<EquipmentUpdate, 'id' | 'createdAt'>) => api.createEquipmentUpdate(u),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipmentUpdates'] }); },
+  });
+}
+
+// --- Equipment Post Policy ---
+
+export function useEquipmentPostPolicy(department: string) {
+  return useQuery({
+    queryKey: ['equipmentPostPolicy', department] as const,
+    queryFn: () => api.fetchEquipmentPostPolicy(department),
+    enabled: !!department,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useUpsertEquipmentPostPolicy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { department: string; mode: EquipmentPostMode; allowlist: string[]; updatedBy?: string }) =>
+      api.upsertEquipmentPostPolicy(args.department, args.mode, args.allowlist, args.updatedBy),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipmentPostPolicy'] }); },
   });
 }
 

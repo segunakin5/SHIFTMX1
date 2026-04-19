@@ -756,14 +756,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (localSwapConfig.requireReasonForGiveAway && reason.trim().length < 3) return;
 
     const approvalRequired = localSwapConfig.giveAwayApprovalRequired;
+    const originalOwnerId = shift.employeeId;
     const updates: Partial<Shift> = {
       coverageKind: 'GIVEAWAY',
       giveAwayReason: reason || undefined,
-      giveAwayBy: currentUserId,
+      giveAwayBy: originalOwnerId,
       approvalStatus: approvalRequired ? 'PENDING' : 'APPROVED',
       availabilityStatus: 'OPEN',
       // When approved, ownership flips to unassigned so it surfaces in PickX
-      employeeId: approvalRequired ? shift.employeeId : 'unassigned',
+      employeeId: approvalRequired ? originalOwnerId : 'unassigned',
     };
 
     updateShiftMutation.mutate({ id: givingAwayShiftId, updates }, {

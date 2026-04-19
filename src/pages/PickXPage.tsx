@@ -27,7 +27,7 @@ const ONCALL_COLORS: Record<OnCallStatus, string> = {
 };
 
 export default function PickXPage() {
-  const { freeShifts, handleInitiatePickShift, currentUser, isSupervisor, employees, getEmp } = useAppContext();
+  const { freeShifts, shifts, swapConfig, handleInitiatePickShift, handleInitiateGiveAway, currentUser, isSupervisor, employees, getEmp } = useAppContext();
   const { data: calloutsData = [] } = useCallouts();
   const { data: onCallData = [] } = useOnCallAssignments();
   const createCallout = useCreateCallout();
@@ -43,13 +43,48 @@ export default function PickXPage() {
     [onCallData, isDevBypass],
   );
 
-  const [tab, setTab] = useState<'available' | 'callouts' | 'oncall'>('available');
+  const [tab, setTab] = useState<'available' | 'giveaway' | 'callouts' | 'oncall'>('available');
   const [coverageFilter, setCoverageFilter] = useState<'ALL' | CoverageKind>('ALL');
   const [showCalloutForm, setShowCalloutForm] = useState(false);
   const [calloutForm, setCalloutForm] = useState({ employeeId: '', type: 'SICK_CALL' as CalloutType, date: new Date().toISOString().split('T')[0], notes: '' });
 
   const availableShifts = freeShifts.filter(s => !s.claimedBy && (coverageFilter === 'ALL' || (s.coverageKind ?? 'FULL') === coverageFilter));
   const myPendingClaims = freeShifts.filter(s => s.claimedBy === currentUser.id);
+
+  // Include both already-released giveaways (in freeShifts) and still-pending
+  // giveaways that remain owned by the requester until a supervisor approves.
+  const giveAwayShifts = useMemo(() => {
+    const byId = new Map<string, typeof freeShifts[number]>();
+    freeShifts.forEach(s => {
+      if (!s.claimedBy && (s.coverageKind === 'GIVEAWAY' || !!s.giveAwayBy)) byId.set(s.id, s);
+    });
+    shifts.forEach(s => {
+      if (!s.claimedBy && (s.coverageKind === 'GIVEAWAY' || !!s.giveAwayBy)) byId.set(s.id, s);
+    });
+    return Array.from(byId.values());
+  }, [freeShifts, shifts]);
+  const myGiveAways = useMemo(
+    () => giveAwayShifts.filter(s => s.giveAwayBy === currentUser.id || s.employeeId === currentUser.id),
+    [giveAwayShifts, currentUser.id],
+  );
+  const otherGiveAways = useMemo(
+    () => giveAwayShifts.filter(s => s.giveAwayBy !== currentUser.id && s.employeeId !== currentUser.id),
+    [giveAwayShifts, currentUser.id],
+  );
+
+  // Shifts the current user could still give away (their own, upcoming, not yet a giveaway / PTO).
+  const myGiftableShifts = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return shifts
+      .filter(s =>
+        s.employeeId === currentUser.id &&
+        s.date >= today &&
+        !s.status &&
+        s.coverageKind !== 'GIVEAWAY' &&
+        !s.giveAwayBy,
+      )
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [shifts, currentUser.id]);
 
   const coverageCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: 0, FULL: 0, GIVEAWAY: 0, PARTIAL_LATE: 0, PARTIAL_EARLY: 0, EMERGENCY: 0 };
@@ -80,9 +115,57 @@ export default function PickXPage() {
 
   const tabs = [
     { id: 'available' as const, label: 'Available Shifts', count: availableShifts.length, icon: 'fa-plus-circle', color: 'bg-emerald-600' },
+    { id: 'giveaway' as const, label: 'Give-Away', count: giveAwayShifts.length, icon: 'fa-gift', color: 'bg-rose-600' },
     { id: 'callouts' as const, label: 'Callouts', count: todayCallouts.length, icon: 'fa-phone-slash', color: 'bg-red-600' },
     { id: 'oncall' as const, label: 'On-Call', count: activeOnCall.length, icon: 'fa-tower-broadcast', color: 'bg-blue-600' },
   ];
+
+  const renderShiftCard = (shift: typeof freeShifts[number]) => {
+    const kind: CoverageKind = shift.coverageKind ?? 'FULL';
+    const meta = COVERAGE_META[kind];
+    const isPending = shift.approvalStatus === 'PENDING';
+    const originalOwner = shift.giveAwayBy ? getEmp(shift.giveAwayBy) : null;
+    const partialWindow = (kind === 'PARTIAL_LATE' || kind === 'PARTIAL_EARLY') && shift.partialStartTime && shift.partialEndTime
+      ? `${shift.partialStartTime} – ${shift.partialEndTime}` : null;
+    const isMine = shift.giveAwayBy === currentUser.id;
+    return (
+      <div key={shift.id} className={`bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg transition-all border-l-4 ${meta.border} group`}>
+        <div className="flex justify-between items-start mb-3">
+          <div className="space-y-1.5 flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`px-2 py-0.5 text-[8px] font-black rounded uppercase tracking-tighter flex items-center gap-1 ${meta.badge}`}>
+                <i className={`fa-solid ${meta.icon}`}></i> {meta.label}
+              </span>
+              {isPending && <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-[8px] font-black rounded uppercase tracking-tighter">Pending Approval</span>}
+              <span className="text-[10px] font-black text-slate-400 uppercase">{shift.location}</span>
+            </div>
+            <p className="text-lg font-black text-slate-800 tracking-tight">{shift.date}</p>
+            <p className="text-sm font-bold text-slate-500">
+              {partialWindow ? (
+                <><span className="text-slate-300 line-through mr-1">{shift.displayTime}</span><span className={meta.partial}>{partialWindow}</span></>
+              ) : shift.displayTime}
+              <span className="opacity-30 mx-1">|</span> {shift.code}
+            </p>
+            {shift.giveAwayReason && (
+              <div className={`mt-2 p-2 ${meta.reasonBg} border ${meta.reasonBorder} rounded-lg`}>
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">
+                  {originalOwner ? `${originalOwner.name} · Reason` : 'Reason'}
+                </p>
+                <p className={`text-xs font-semibold ${meta.reasonText}`}>{shift.giveAwayReason}</p>
+              </div>
+            )}
+          </div>
+          <div className={`w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center text-slate-300 ${meta.hoverIcon} ${meta.hoverBg} transition-colors shrink-0 ml-2`}>
+            <i className={`fa-solid ${meta.icon} text-2xl`}></i>
+          </div>
+        </div>
+        <button onClick={() => handleInitiatePickShift(shift.id)} disabled={isPending || isMine}
+          className={`w-full py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-slate-900/10 active:scale-95 ${(isPending || isMine) ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>
+          {isMine ? 'Your Give-Away' : isPending ? 'Awaiting Supervisor' : partialWindow ? `Claim ${partialWindow}` : 'Claim Shift'}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -145,50 +228,82 @@ export default function PickXPage() {
                 <i className="fa-solid fa-ghost text-4xl text-slate-100 mb-4"></i>
                 <p className="text-slate-400 text-sm font-medium">No open shifts currently available for pickup.</p>
               </div>
-            ) : availableShifts.map(shift => {
-              const kind: CoverageKind = shift.coverageKind ?? 'FULL';
-              const meta = COVERAGE_META[kind];
-              const isPending = shift.approvalStatus === 'PENDING';
-              const originalOwner = shift.giveAwayBy ? getEmp(shift.giveAwayBy) : null;
-              const partialWindow = (kind === 'PARTIAL_LATE' || kind === 'PARTIAL_EARLY') && shift.partialStartTime && shift.partialEndTime
-                ? `${shift.partialStartTime} – ${shift.partialEndTime}` : null;
-              return (
-              <div key={shift.id} className={`bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg transition-all border-l-4 ${meta.border} group`}>
-                <div className="flex justify-between items-start mb-3">
-                  <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 text-[8px] font-black rounded uppercase tracking-tighter flex items-center gap-1 ${meta.badge}`}>
-                        <i className={`fa-solid ${meta.icon}`}></i> {meta.label}
-                      </span>
-                      {isPending && <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-[8px] font-black rounded uppercase tracking-tighter">Pending Approval</span>}
-                      <span className="text-[10px] font-black text-slate-400 uppercase">{shift.location}</span>
-                    </div>
-                    <p className="text-lg font-black text-slate-800 tracking-tight">{shift.date}</p>
-                    <p className="text-sm font-bold text-slate-500">
-                      {partialWindow ? (
-                        <><span className="text-slate-300 line-through mr-1">{shift.displayTime}</span><span className={meta.partial}>{partialWindow}</span></>
-                      ) : shift.displayTime}
-                      <span className="opacity-30 mx-1">|</span> {shift.code}
-                    </p>
-                    {shift.giveAwayReason && (
-                      <div className={`mt-2 p-2 ${meta.reasonBg} border ${meta.reasonBorder} rounded-lg`}>
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">
-                          {originalOwner ? `${originalOwner.name} · Reason` : 'Reason'}
-                        </p>
-                        <p className={`text-xs font-semibold ${meta.reasonText}`}>{shift.giveAwayReason}</p>
-                      </div>
-                    )}
-                  </div>
-                  <div className={`w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center text-slate-300 ${meta.hoverIcon} ${meta.hoverBg} transition-colors shrink-0 ml-2`}>
-                    <i className={`fa-solid ${meta.icon} text-2xl`}></i>
-                  </div>
-                </div>
-                <button onClick={() => handleInitiatePickShift(shift.id)} disabled={isPending}
-                  className={`w-full py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-slate-900/10 active:scale-95 ${isPending ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>
-                  {isPending ? 'Awaiting Supervisor' : partialWindow ? `Claim ${partialWindow}` : 'Claim Shift'}
-                </button>
+            ) : availableShifts.map(renderShiftCard)}
+          </div>
+        </div>
+      )}
+
+      {tab === 'giveaway' && (
+        <div className="space-y-6">
+          {/* My Schedule — gift from here */}
+          {swapConfig.allowGiveAways && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-[10px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-2">
+                  <i className="fa-solid fa-calendar-user"></i> My Schedule — Gift a Shift ({myGiftableShifts.length})
+                </h4>
+                {swapConfig.giveAwayApprovalRequired && (
+                  <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest">
+                    <i className="fa-solid fa-shield-halved mr-1"></i> Supervisor approval required
+                  </span>
+                )}
               </div>
-            );})}
+              {myGiftableShifts.length === 0 ? (
+                <div className="p-10 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+                  <i className="fa-solid fa-calendar-check text-3xl text-slate-100 mb-3"></i>
+                  <p className="text-slate-400 text-xs font-medium">No upcoming shifts available to give away.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {myGiftableShifts.slice(0, 12).map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => handleInitiateGiveAway(s.id)}
+                      className="group text-left bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-rose-300 hover:shadow-lg transition-all active:scale-[.98]"
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="min-w-0">
+                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{new Date(s.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+                          <p className="text-sm font-black text-slate-800 tracking-tight truncate">{s.displayTime || s.type}</p>
+                          <p className="text-[10px] font-bold text-slate-500 truncate">{s.code || '—'} · {s.location}</p>
+                        </div>
+                        <div className="w-9 h-9 bg-slate-50 text-slate-300 group-hover:bg-rose-50 group-hover:text-rose-500 rounded-lg flex items-center justify-center transition-colors shrink-0">
+                          <i className="fa-solid fa-gift"></i>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[9px] font-black text-rose-600 uppercase tracking-widest group-hover:text-rose-700">
+                        Give Away <i className="fa-solid fa-arrow-right text-[8px]"></i>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {myGiveAways.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-[10px] font-black text-rose-600 uppercase tracking-widest flex items-center gap-2">
+                <i className="fa-solid fa-gift"></i> Your Give-Aways ({myGiveAways.length})
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myGiveAways.map(renderShiftCard)}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+              <i className="fa-solid fa-hand-holding-heart"></i> Available Give-Aways ({otherGiveAways.length})
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {otherGiveAways.length === 0 ? (
+                <div className="md:col-span-2 p-20 text-center bg-white rounded-2xl border border-slate-200 shadow-sm">
+                  <i className="fa-solid fa-gift text-4xl text-slate-100 mb-4"></i>
+                  <p className="text-slate-400 text-sm font-medium">No give-away shifts posted. Right-click one of your own shifts on the Schedule to give it away.</p>
+                </div>
+              ) : otherGiveAways.map(renderShiftCard)}
+            </div>
           </div>
         </div>
       )}

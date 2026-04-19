@@ -14,7 +14,8 @@ import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notific
   StockAlert, StockAlertSeverity, Modality,
   SocialRoom, SocialRoomType, SocialPost, SocialPostKind,
   SocialReaction, SocialReactionEmoji, SocialMembership, SocialReport,
-  TimeLogEntry, TimeLogKind, TimeLogStatus } from '../../types';
+  TimeLogEntry, TimeLogKind, TimeLogStatus,
+  EquipmentUpdate, EquipmentPostPolicy, EquipmentPostMode } from '../../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Using `any` for Supabase row types until real types are generated.
@@ -57,6 +58,12 @@ function mapShift(row: DbRow): Shift {
     payCode: row.pay_code || undefined,
     durationHours: row.duration_hours != null ? Number(row.duration_hours) : undefined,
     importedAt: row.imported_at || undefined,
+    coverageKind: row.coverage_kind || undefined,
+    giveAwayBy: row.give_away_by || undefined,
+    giveAwayReason: row.give_away_reason || undefined,
+    partialStartTime: row.partial_start_time || undefined,
+    partialEndTime: row.partial_end_time || undefined,
+    approvalStatus: row.approval_status || undefined,
   };
 }
 
@@ -179,6 +186,12 @@ export async function updateShift(id: string, updates: Partial<Shift>): Promise<
   if (updates.availabilityStatus !== undefined) dbUpdates.availability_status = updates.availabilityStatus;
   if (updates.status !== undefined) dbUpdates.status = updates.status;
   if (updates.claimedBy !== undefined) dbUpdates.claimed_by = updates.claimedBy || null;
+  if (updates.coverageKind !== undefined) dbUpdates.coverage_kind = updates.coverageKind;
+  if (updates.giveAwayBy !== undefined) dbUpdates.give_away_by = updates.giveAwayBy || null;
+  if (updates.giveAwayReason !== undefined) dbUpdates.give_away_reason = updates.giveAwayReason || null;
+  if (updates.partialStartTime !== undefined) dbUpdates.partial_start_time = updates.partialStartTime || null;
+  if (updates.partialEndTime !== undefined) dbUpdates.partial_end_time = updates.partialEndTime || null;
+  if (updates.approvalStatus !== undefined) dbUpdates.approval_status = updates.approvalStatus || null;
 
   const { data, error } = await supabase
     .from('shifts')
@@ -565,7 +578,10 @@ function mapEquipment(row: DbRow): Equipment {
 
 function mapServiceRequest(row: DbRow): ServiceRequest {
   return {
-    id: row.id, equipmentId: row.equipment_id, reportedBy: row.reported_by,
+    id: row.id, equipmentId: row.equipment_id || undefined,
+    equipmentRef: row.equipment_ref || undefined,
+    referenceNumber: row.reference_number || undefined,
+    reportedBy: row.reported_by,
     assignedTo: row.assigned_to || undefined, title: row.title,
     description: row.description, priority: row.priority, status: row.status,
     biomedTicket: row.biomed_ticket || undefined, vendorRef: row.vendor_ref || undefined,
@@ -703,7 +719,10 @@ export async function fetchServiceRequests(equipmentId?: string): Promise<Servic
 
 export async function createServiceRequest(sr: Omit<ServiceRequest, 'id' | 'createdAt'>): Promise<ServiceRequest> {
   const { data, error } = await supabase.from('service_requests').insert({
-    equipment_id: sr.equipmentId, reported_by: sr.reportedBy,
+    equipment_id: sr.equipmentId || null,
+    equipment_ref: sr.equipmentRef || null,
+    reference_number: sr.referenceNumber || null,
+    reported_by: sr.reportedBy,
     assigned_to: sr.assignedTo || null, title: sr.title,
     description: sr.description, priority: sr.priority, status: sr.status,
     biomed_ticket: sr.biomedTicket || null, vendor_ref: sr.vendorRef || null,
@@ -743,6 +762,79 @@ export async function createServiceRequestComment(comment: Omit<ServiceRequestCo
   return { id: data.id, serviceRequestId: data.service_request_id, authorId: data.author_id,
     body: data.body, isBiomed: data.is_biomed, createdAt: data.created_at };
 }
+
+// --- Equipment Updates (Status Board history) ---
+
+function mapEquipmentUpdate(row: DbRow): EquipmentUpdate {
+  return {
+    id: row.id,
+    equipmentRef: row.equipment_ref,
+    status: row.status,
+    note: row.note || undefined,
+    postedBy: row.posted_by || undefined,
+    department: row.department || undefined,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchEquipmentUpdates(department?: string): Promise<EquipmentUpdate[]> {
+  let query = supabase.from('equipment_updates').select('*').order('created_at', { ascending: false });
+  if (department) query = query.eq('department', department);
+  const { data, error } = await query;
+  if (error) throw new Error(`Failed to fetch equipment updates: ${error.message}`);
+  return (data || []).map(mapEquipmentUpdate);
+}
+
+export async function createEquipmentUpdate(
+  u: Omit<EquipmentUpdate, 'id' | 'createdAt'>,
+): Promise<EquipmentUpdate> {
+  const { data, error } = await supabase.from('equipment_updates').insert({
+    equipment_ref: u.equipmentRef,
+    status: u.status,
+    note: u.note || null,
+    posted_by: u.postedBy || null,
+    department: u.department || null,
+  }).select().single();
+  if (error) throw new Error(`Failed to post equipment update: ${error.message}`);
+  return mapEquipmentUpdate(data);
+}
+
+// --- Equipment Post Policy (per-department SR gating) ---
+
+function mapEquipmentPostPolicy(row: DbRow): EquipmentPostPolicy {
+  return {
+    department: row.department,
+    servicePostMode: row.service_post_mode,
+    servicePostAllowlist: row.service_post_allowlist || [],
+    updatedAt: row.updated_at,
+    updatedBy: row.updated_by || undefined,
+  };
+}
+
+export async function fetchEquipmentPostPolicy(department: string): Promise<EquipmentPostPolicy | null> {
+  const { data, error } = await supabase.from('equipment_post_policy').select('*')
+    .eq('department', department).maybeSingle();
+  if (error) throw new Error(`Failed to fetch equipment post policy: ${error.message}`);
+  return data ? mapEquipmentPostPolicy(data) : null;
+}
+
+export async function upsertEquipmentPostPolicy(
+  department: string,
+  mode: EquipmentPostMode,
+  allowlist: string[],
+  updatedBy?: string,
+): Promise<EquipmentPostPolicy> {
+  const { data, error } = await supabase.from('equipment_post_policy').upsert({
+    department,
+    service_post_mode: mode,
+    service_post_allowlist: allowlist,
+    updated_by: updatedBy || null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'department,org_id' }).select().single();
+  if (error) throw new Error(`Failed to save equipment post policy: ${error.message}`);
+  return mapEquipmentPostPolicy(data);
+}
+
 
 // --- Callouts ---
 

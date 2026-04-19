@@ -231,7 +231,9 @@ export interface Equipment {
 
 export interface ServiceRequest {
   id: string;
-  equipmentId: string;
+  equipmentId?: string;
+  equipmentRef?: string;      // free-text reference (e.g. "CT-2", "Room 4 portable")
+  referenceNumber?: string;   // external biomed/vendor ticket number
   reportedBy: string;
   assignedTo?: string;
   title: string;
@@ -243,6 +245,27 @@ export interface ServiceRequest {
   resolution?: string;
   resolvedAt?: string;
   createdAt: string;
+}
+
+/** Status-board post — anyone can record a heads-up about a piece of equipment. */
+export interface EquipmentUpdate {
+  id: string;
+  equipmentRef: string;
+  status: EquipmentStatus;
+  note?: string;
+  postedBy?: string;
+  department?: string;
+  createdAt: string;
+}
+
+export type EquipmentPostMode = 'ALL_STAFF' | 'MANAGER_ONLY' | 'ALLOWLIST';
+
+export interface EquipmentPostPolicy {
+  department: string;
+  servicePostMode: EquipmentPostMode;
+  servicePostAllowlist: string[];
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export interface ServiceRequestComment {

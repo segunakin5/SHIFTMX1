@@ -100,6 +100,21 @@ export default function SchedulePage() {
                                   <i className="fa-solid fa-lock"></i> {viewMode === 'month' ? '' : 'BUSY'}
                                 </div>
                               )}
+                              {/* Give-Away gift badge */}
+                              {(techShift.coverageKind === 'GIVEAWAY' || techShift.giveAwayBy) && (
+                                <div
+                                  className={`absolute top-0.5 right-0.5 flex items-center justify-center w-4 h-4 bg-rose-500 text-white rounded-full font-black z-10 shadow-sm ${techShift.approvalStatus === 'PENDING' ? 'animate-pulse ring-2 ring-amber-300' : ''} ${viewMode === 'month' ? 'text-[7px]' : 'text-[9px]'}`}
+                                  title={
+                                    techShift.approvalStatus === 'PENDING'
+                                      ? 'Give-Away pending approval'
+                                      : techShift.approvalStatus === 'APPROVED'
+                                      ? 'Given away to PickX'
+                                      : 'Give-Away'
+                                  }
+                                >
+                                  <i className="fa-solid fa-gift"></i>
+                                </div>
+                              )}
                               {/* Cell content */}
                               {techShift.status ? (
                                 <div className="flex flex-col items-center gap-0.5">
