@@ -350,9 +350,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const visibleDates = useMemo(() => {
     const dates: Date[] = [];
     const count = viewMode === 'week' ? 7 : 30;
+    // Align week view to Sunday so columns read Sun-Sat regardless of the
+    // currently selected viewDate within that week.
+    const start = new Date(viewDate);
+    if (viewMode === 'week') {
+      start.setDate(viewDate.getDate() - viewDate.getDay());
+    }
     for (let i = 0; i < count; i++) {
-      const d = new Date(viewDate);
-      d.setDate(viewDate.getDate() + i);
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
       dates.push(d);
     }
     return dates;
