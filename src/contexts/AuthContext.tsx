@@ -61,11 +61,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check for existing session on mount
     const initAuth = async () => {
       try {
-        // Dev bypass — skip Supabase Auth entirely
+        // Dev bypass — still authenticate against Supabase when a dev
+        // password is supplied, so RLS policies (which require an
+        // authenticated session) work against the cloud DB.
         if (import.meta.env.VITE_DEV_BYPASS_AUTH === 'true') {
           const devUserId = (import.meta.env.VITE_DEV_USER_ID as string) || 'lead-01';
+          const devEmail = (import.meta.env.VITE_DEV_EMAIL as string) || `${devUserId}@shiftmx.dev`;
+          const devPassword = import.meta.env.VITE_DEV_PASSWORD as string | undefined;
+
+          // Try Supabase sign-in first when credentials are provided.
+          if (devPassword) {
+            try {
+              const existing = await supabase.auth.getSession();
+              if (!existing.data.session) {
+                await supabase.auth.signInWithPassword({ email: devEmail, password: devPassword });
+              }
+            } catch {
+              // fall through — we'll still set a local user so the UI boots
+            }
+          }
+
           // Try DB first; fall back to hardcoded mock so bypass works without a local DB
-          let authUser = await fetchEmployeeProfile(devUserId, `${devUserId}@shiftmx.dev`);
+          let authUser = await fetchEmployeeProfile(devUserId, devEmail);
           if (!authUser) {
             const devUsers: Record<string, AuthUser> = {
               'mgr-01':   { id: 'mgr-01',   email: 'thompson@shiftmx.dev',  employee: { id: 'mgr-01',   name: 'THOMPSON', role: 'MANAGER',  group: 'MANAGEMENT', department: 'Radiology', avatar: '', skills: ['Management','Administration'], status: 'FT' } },
