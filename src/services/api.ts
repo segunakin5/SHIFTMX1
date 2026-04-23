@@ -15,7 +15,8 @@ import type { Employee, Shift, TradeRequest, TimeOffRequest, SwapConfig, Notific
   SocialRoom, SocialRoomType, SocialPost, SocialPostKind,
   SocialReaction, SocialReactionEmoji, SocialMembership, SocialReport,
   TimeLogEntry, TimeLogKind, TimeLogStatus,
-  EquipmentUpdate, EquipmentPostPolicy, EquipmentPostMode } from '../../types';
+  EquipmentUpdate, EquipmentPostPolicy, EquipmentPostMode,
+  Resource, ResourceKind, ResourceStatus } from '../../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Using `any` for Supabase row types until real types are generated.
@@ -1823,3 +1824,176 @@ export async function resolveSocialReport(
   if (error) throw new Error(`Failed to resolve report: ${error.message}`);
   return mapSocialReport(data);
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Resources Library
+// ═══════════════════════════════════════════════════════════════
+
+function mapResource(row: DbRow): Resource {
+  return {
+    id: row.id,
+    orgId: row.org_id || undefined,
+    departmentId: row.department_id || undefined,
+    kind: row.kind,
+    status: row.status,
+    title: row.title,
+    summary: row.summary || undefined,
+    bodyMd: row.body_md || undefined,
+    url: row.url || undefined,
+    filePath: row.file_path || undefined,
+    fileMime: row.file_mime || undefined,
+    fileSizeBytes: row.file_size_bytes != null ? Number(row.file_size_bytes) : undefined,
+    contactName: row.contact_name || undefined,
+    contactRole: row.contact_role || undefined,
+    contactPhone: row.contact_phone || undefined,
+    contactEmail: row.contact_email || undefined,
+    contactPager: row.contact_pager || undefined,
+    tags: row.tags || [],
+    pinned: !!row.pinned,
+    requiresAck: !!row.requires_ack,
+    authorId: row.author_id,
+    approvedBy: row.approved_by || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at || undefined,
+    publishedAt: row.published_at || undefined,
+    archivedAt: row.archived_at || undefined,
+  };
+}
+
+function resourceToRow(r: Partial<Resource>): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (r.orgId !== undefined)          row.org_id = r.orgId;
+  if (r.departmentId !== undefined)   row.department_id = r.departmentId;
+  if (r.kind !== undefined)           row.kind = r.kind;
+  if (r.status !== undefined)         row.status = r.status;
+  if (r.title !== undefined)          row.title = r.title;
+  if (r.summary !== undefined)        row.summary = r.summary;
+  if (r.bodyMd !== undefined)         row.body_md = r.bodyMd;
+  if (r.url !== undefined)            row.url = r.url;
+  if (r.filePath !== undefined)       row.file_path = r.filePath;
+  if (r.fileMime !== undefined)       row.file_mime = r.fileMime;
+  if (r.fileSizeBytes !== undefined)  row.file_size_bytes = r.fileSizeBytes;
+  if (r.contactName !== undefined)    row.contact_name = r.contactName;
+  if (r.contactRole !== undefined)    row.contact_role = r.contactRole;
+  if (r.contactPhone !== undefined)   row.contact_phone = r.contactPhone;
+  if (r.contactEmail !== undefined)   row.contact_email = r.contactEmail;
+  if (r.contactPager !== undefined)   row.contact_pager = r.contactPager;
+  if (r.tags !== undefined)           row.tags = r.tags;
+  if (r.pinned !== undefined)         row.pinned = r.pinned;
+  if (r.requiresAck !== undefined)    row.requires_ack = r.requiresAck;
+  if (r.authorId !== undefined)       row.author_id = r.authorId;
+  if (r.approvedBy !== undefined)     row.approved_by = r.approvedBy;
+  if (r.publishedAt !== undefined)    row.published_at = r.publishedAt;
+  if (r.archivedAt !== undefined)     row.archived_at = r.archivedAt;
+  return row;
+}
+
+const RESOURCE_ALLOWED_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'text/plain',
+  'text/markdown',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+const RESOURCE_MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+export async function fetchResources(): Promise<Resource[]> {
+  const { data, error } = await supabase
+    .from('resources')
+    .select('*')
+    .neq('status', 'ARCHIVED')
+    .order('pinned', { ascending: false })
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Failed to fetch resources: ${error.message}`);
+  return (data || []).map(mapResource);
+}
+
+export async function fetchResource(id: string): Promise<Resource> {
+  const { data, error } = await supabase.from('resources').select('*').eq('id', id).single();
+  if (error) throw new Error(`Failed to fetch resource: ${error.message}`);
+  return mapResource(data);
+}
+
+export async function createResource(r: Partial<Resource>): Promise<Resource> {
+  const row = resourceToRow(r);
+  const { data, error } = await supabase.from('resources').insert(row).select().single();
+  if (error) throw new Error(`Failed to create resource: ${error.message}`);
+  return mapResource(data);
+}
+
+export async function updateResource(id: string, updates: Partial<Resource>): Promise<Resource> {
+  const row = resourceToRow(updates);
+  const { data, error } = await supabase.from('resources').update(row).eq('id', id).select().single();
+  if (error) throw new Error(`Failed to update resource: ${error.message}`);
+  return mapResource(data);
+}
+
+export async function archiveResource(id: string): Promise<Resource> {
+  return updateResource(id, { status: 'ARCHIVED', archivedAt: new Date().toISOString() });
+}
+
+export async function publishResource(id: string, approvedBy?: string): Promise<Resource> {
+  return updateResource(id, {
+    status: 'PUBLISHED',
+    publishedAt: new Date().toISOString(),
+    approvedBy,
+  });
+}
+
+export async function pinResource(id: string, pinned: boolean): Promise<Resource> {
+  return updateResource(id, { pinned });
+}
+
+/**
+ * Upload a file into the private `resources` bucket.
+ * Validates mime whitelist and 25MB cap before hitting storage.
+ * Returns the storage path (never a public URL — call getResourceFileUrl for a
+ * short-TTL signed URL when you need to render/download).
+ */
+export async function uploadResourceFile(
+  file: File,
+  opts: { orgId?: string; authorId: string },
+): Promise<{ path: string; mime: string; sizeBytes: number }> {
+  if (!RESOURCE_ALLOWED_MIMES.has(file.type)) {
+    throw new Error(`Unsupported file type: ${file.type}`);
+  }
+  if (file.size > RESOURCE_MAX_FILE_BYTES) {
+    throw new Error(`File exceeds 25MB cap (got ${(file.size / 1024 / 1024).toFixed(1)}MB)`);
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120);
+  const prefix = opts.orgId ? `${opts.orgId}/` : 'shared/';
+  const path = `${prefix}${opts.authorId}/${Date.now()}-${safeName}`;
+  const { error } = await supabase.storage.from('resources').upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
+    contentType: file.type,
+  });
+  if (error) throw new Error(`Failed to upload file: ${error.message}`);
+  return { path, mime: file.type, sizeBytes: file.size };
+}
+
+/** Short-TTL signed URL for a stored resource file. Default TTL: 5 minutes. */
+export async function getResourceFileUrl(path: string, ttlSeconds = 300): Promise<string> {
+  const { data, error } = await supabase.storage.from('resources').createSignedUrl(path, ttlSeconds);
+  if (error || !data?.signedUrl) {
+    throw new Error(`Failed to create signed URL: ${error?.message || 'no url returned'}`);
+  }
+  return data.signedUrl;
+}
+
+/** Best-effort view analytics. Swallows errors — tracking must not break reads. */
+export async function recordResourceView(resourceId: string, userId: string, orgId?: string): Promise<void> {
+  const { error } = await supabase.from('resource_views').insert({
+    resource_id: resourceId,
+    user_id: userId,
+    org_id: orgId,
+  });
+  if (error) console.warn('recordResourceView failed:', error.message);
+}
+

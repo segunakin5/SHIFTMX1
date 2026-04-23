@@ -739,4 +739,71 @@ export interface StudentCompetency {
   notes?: string;
 }
 
+/* ── Resources Library ─────────────────────────────────────
+ * Institutional knowledge layer — policies, external links, uploaded files,
+ * in-app articles, training materials, downloadable forms, and a contact
+ * directory. One discriminated table backs the whole Resources page.
+ * Authored by supervisors (MANAGER/LEAD); employees read-only.
+ */
+export type ResourceKind =
+  | 'POLICY'
+  | 'LINK'
+  | 'FILE'
+  | 'ARTICLE'
+  | 'TRAINING'
+  | 'FORM'
+  | 'CONTACT';
+
+export type ResourceStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
+export interface Resource {
+  id: string;
+  orgId?: string;
+  departmentId?: string;           // null/undefined => org-wide
+  kind: ResourceKind;
+  status: ResourceStatus;
+
+  title: string;
+  summary?: string;
+
+  // POLICY / ARTICLE / TRAINING
+  bodyMd?: string;
+
+  // LINK / TRAINING (optional)
+  url?: string;
+
+  // FILE / FORM
+  filePath?: string;               // storage object path in `resources` bucket
+  fileMime?: string;
+  fileSizeBytes?: number;
+
+  // CONTACT
+  contactName?: string;
+  contactRole?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  contactPager?: string;
+
+  tags: string[];
+  pinned: boolean;
+
+  // Forward-compat for v1.1 policy ack workflow. Not wired to UI yet.
+  requiresAck: boolean;
+
+  authorId: string;
+  approvedBy?: string;
+
+  createdAt: string;
+  updatedAt?: string;
+  publishedAt?: string;
+  archivedAt?: string;
+}
+
+export interface ResourceView {
+  id: string;
+  resourceId: string;
+  userId: string;
+  viewedAt: string;
+}
+
 

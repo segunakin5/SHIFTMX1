@@ -10,7 +10,8 @@ import type { Shift, TradeRequest, TimeOffRequest, SwapConfig, Notification,
   TimeLogEntry, TimeLogStatus,
   School, Student, StudentPairing, StudentCompetency,
   BulletinPost, BulletinReaction, BulletinComment,
-  SocialReactionEmoji } from '../../types';
+  SocialReactionEmoji,
+  Resource } from '../../types';
 import type { EquipmentUpdate, EquipmentPostMode } from '../../types';
 
 // --- Query Keys ---
@@ -44,6 +45,8 @@ export const queryKeys = {
   socialMemberships: ['socialMemberships'] as const,
   socialPosts: (roomId: string) => ['socialPosts', roomId] as const,
   socialReportsOpen: ['socialReportsOpen'] as const,
+  resources: ['resources'] as const,
+  resource: (id: string) => ['resources', id] as const,
 };
 
 // --- Employees ---
@@ -881,5 +884,91 @@ export function useResolveSocialReport() {
 export function useModerateFetchPost() {
   return useMutation({
     mutationFn: (postId: string) => api.moderateFetchPost(postId),
+  });
+}
+
+// --- Resources Library ---
+
+export function useResources() {
+  return useQuery({
+    queryKey: queryKeys.resources,
+    queryFn: api.fetchResources,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useResource(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.resource(id || ''),
+    queryFn: () => api.fetchResource(id!),
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useCreateResource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (r: Partial<Resource>) => api.createResource(r),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.resources }); },
+  });
+}
+
+export function useUpdateResource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, updates }: { id: string; updates: Partial<Resource> }) =>
+      api.updateResource(id, updates),
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: queryKeys.resources });
+      qc.invalidateQueries({ queryKey: queryKeys.resource(vars.id) });
+    },
+  });
+}
+
+export function useArchiveResource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.archiveResource(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.resources }); },
+  });
+}
+
+export function usePublishResource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approvedBy }: { id: string; approvedBy?: string }) =>
+      api.publishResource(id, approvedBy),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.resources }); },
+  });
+}
+
+export function usePinResource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
+      api.pinResource(id, pinned),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.resources }); },
+  });
+}
+
+export function useUploadResourceFile() {
+  return useMutation({
+    mutationFn: ({ file, orgId, authorId }: { file: File; orgId?: string; authorId: string }) =>
+      api.uploadResourceFile(file, { orgId, authorId }),
+  });
+}
+
+export function useResourceFileUrl() {
+  return useMutation({
+    mutationFn: ({ path, ttlSeconds }: { path: string; ttlSeconds?: number }) =>
+      api.getResourceFileUrl(path, ttlSeconds),
+  });
+}
+
+export function useRecordResourceView() {
+  return useMutation({
+    mutationFn: ({ resourceId, userId, orgId }: { resourceId: string; userId: string; orgId?: string }) =>
+      api.recordResourceView(resourceId, userId, orgId),
   });
 }

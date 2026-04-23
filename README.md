@@ -2,9 +2,9 @@
 <img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
 </div>
 
-# ShiftMX Pro — Smart Shift Exchange Management Suite
+# ShiftMX Pro — Operational Infrastructure for Institutions
 
-> An industry-agnostic shift management platform with intelligent trade analysis, shift tracking, and workforce coordination.
+> Optimized workforce logistics and operational infrastructure for institutions — industry-agnostic scheduling, policy-vetted coordination, and institution-grade governance in one layer.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB.svg)](https://reactjs.org/)
@@ -14,18 +14,22 @@
 
 ## 📋 Overview
 
-ShiftMX Pro is a modern shift management system designed for any team that needs to optimize schedule management. It streamlines shift scheduling, employee coordination, time-off requests, and shift trades with AI-powered conflict detection and compliance monitoring.
+ShiftMX Pro is the operational backbone institutions run their workforce on. It unifies scheduling, shift exchange, absence management, equipment tracking, bulletins, meetings, time logging, and departmental scoping into a single layer — governed by your institution's policies and audited end-to-end.
+
+Healthcare systems are the primary deployment vertical today. The same industry-agnostic core runs for school districts, higher-education departments, multi-site operators, and public-sector teams — no forks, no vertical rewrites. You configure policies; the engine enforces them.
+
+**Module surface:** Schedule · Trades · RTO (Leave) · PickX (Claiming) · Equipment · Bulletin · Meetings · Time Log · Departments/Sites · Social Lounge.
 
 ### Key Features
 
-- **📊 Smart Schedule Management** — Interactive calendar views (week/month) with context menus
-- **🔄 Intelligent Shift Trading** — AI-powered trade analysis to detect conflicts and ensure compliance
-- **👥 Personnel Management** — Comprehensive employee profiles with role-based access control
-- **🏖️ Time Off Requests (RTO)** — Streamlined vacation, FMLA, PTO, and sick leave workflow
-- **📈 Real-time Dashboard** — Live coverage metrics, availability tracking, and shift analytics
-- **🔔 Smart Notifications** — Real-time alerts for trade proposals, approvals, and schedule changes
-- **🎨 Modern UI** — Responsive interface with Tailwind CSS and smooth animations
-- **🔐 Security** — Input sanitization, XSS protection, TypeScript strict mode, auth via Supabase
+- **🏛️ Institutional Governance Engine** — Pay-period boundaries, rest-hour minimums, blackout dates, trade caps, approval automation, and a full override audit trail. Your institution's rules, enforced automatically.
+- **🏢 Multi-Department / Multi-Site by Design** — Scope access, policies, and views by department, site, or school. Not an add-on — a core primitive.
+- **📊 Institution-wide Schedule Grid** — Interactive calendar views (week/month) across every department in one live surface.
+- **🔄 Policy-Vetted Shift Exchange** — AI-assisted trade analysis checks each request against your ruleset; compliant swaps auto-approve, edge cases surface for review.
+- **🏖️ Absence & Leave Management (RTO)** — Streamlined PTO, FMLA, sick, and bereavement workflows with live coverage-gap analysis.
+- **📈 Command Dashboard** — Workforce analytics, coverage metrics, and compliance telemetry for administrators.
+- **🔔 Real-Time Operational Telemetry** — Instant signal on trades, claims, approvals, and schedule changes.
+- **🔐 Institutional Security** — Row-level data isolation per organization, encryption at rest and in transit, audit trail, SOC 2-aligned operational practices, XSS protection, TypeScript strict mode.
 
 ---
 

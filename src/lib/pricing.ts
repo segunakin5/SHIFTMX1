@@ -70,7 +70,7 @@ export const TIERS: PricingTier[] = [
     monthlyPrice: null,
     annualPrice: null,
     unit: 'Custom pricing',
-    tagline: 'For organizations needing enterprise-grade control.',
+    tagline: 'For institutions needing audit, SSO, and compliance controls.',
     cta: 'Contact Sales',
     ctaLink: '/signup?plan=enterprise',
     features: [

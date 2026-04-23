@@ -45,33 +45,42 @@ function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; 
 /* ═══════════════ Data ═══════════════ */
 
 const FEATURES = [
-  { icon: 'fa-table-cells', title: 'Live Schedule Grid', desc: 'Your entire team\'s schedule in one view — grouped by role, filterable by week or month, with real-time availability and status badges.' },
-  { icon: 'fa-arrow-right-arrow-left', title: 'Self-Service Shift Trading', desc: 'Employees propose trades, AI checks compliance against your rules, and compliant swaps auto-approve — no emails, no phone calls.' },
-  { icon: 'fa-gears', title: 'Configurable Governance', desc: 'Set pay-period boundaries, rest-hour minimums, blackout dates, trade caps, and approval automation — your rules, enforced automatically.' },
-  { icon: 'fa-umbrella-beach', title: 'Time-Off Management', desc: 'Streamlined PTO, FMLA, and leave requests with configurable approval chains and coverage analysis.' },
-  { icon: 'fa-bell', title: 'Real-Time Alerts', desc: 'Instant notifications for trades, claims, approvals, auto-dispositions, and schedule changes — never miss a beat.' },
-  { icon: 'fa-chart-line', title: 'Manager Dashboard', desc: 'Workforce analytics, coverage gap detection, override audit trail, and policy compliance metrics at a glance.' },
+  { icon: 'fa-table-cells', title: 'Institution-Wide Schedule Grid', desc: 'Every department, every site, every role — in one live view. Multi-dept aware, filterable by week or month, with real-time availability and status badges.' },
+  { icon: 'fa-arrow-right-arrow-left', title: 'Policy-Vetted Self-Service Exchange', desc: 'Staff propose trades; the engine checks each one against your institution\'s ruleset; compliant swaps auto-approve — no emails, no phone calls, no bottleneck at the manager\'s desk.' },
+  { icon: 'fa-gears', title: 'Institution-Grade Governance Engine', desc: 'Pay-period boundaries, rest-hour minimums, blackout dates, trade caps, approval automation, and a full audit trail — your institution\'s rules, enforced automatically.' },
+  { icon: 'fa-umbrella-beach', title: 'Absence & Leave Management', desc: 'PTO, FMLA, sick, bereavement, and discretionary leave with configurable approval chains and live coverage-gap analysis.' },
+  { icon: 'fa-bell', title: 'Real-Time Operational Telemetry', desc: 'Instant signal on trades, claims, approvals, auto-dispositions, and schedule changes — surfaced to the right person at the right moment.' },
+  { icon: 'fa-chart-line', title: 'Command Dashboard for Administrators', desc: 'Workforce analytics, coverage-gap detection, override audit trail, and policy-compliance metrics — the operational pulse of your institution at a glance.' },
+];
+
+const OPS_SURFACE = [
+  { icon: 'fa-screwdriver-wrench', title: 'Equipment & Assets', desc: 'Track assignment, rotation, and stock alerts alongside the schedule that consumes them.' },
+  { icon: 'fa-bullhorn', title: 'Bulletin & Meetings', desc: 'Institution-wide announcements and meeting coordination that live next to the shift they affect.' },
+  { icon: 'fa-clock', title: 'Time Log & Breaks', desc: 'Actuals captured inline — so coverage, compliance, and payroll read from the same source of truth.' },
+  { icon: 'fa-building-columns', title: 'Departments & Sites', desc: 'Multi-department, multi-site scoping is built in — not an add-on. Scope access, policies, and views by org structure.' },
 ];
 
 const STEPS = [
-  { n: '01', icon: 'fa-cloud-arrow-up', title: 'Import Your Schedule', desc: 'Upload your existing schedule via CSV from Kronos, UKG, QGenda, or any system — with auto-mapping and validation.' },
-  { n: '02', icon: 'fa-gears', title: 'Configure Your Rules', desc: 'Set trade policies, pay periods, rest hours, blackout dates, and choose your approval mode — manual, hybrid, or fully automated.' },
-  { n: '03', icon: 'fa-wand-magic-sparkles', title: 'Let the Engine Work', desc: 'Your team trades shifts and requests leave self-service. Compliant requests auto-approve. Edge cases surface for your review.' },
+  { n: '01', icon: 'fa-cloud-arrow-up', title: 'Import Your Institution\'s Schedule', desc: 'Bring your existing schedule in via CSV from Kronos, UKG, QGenda, AMiON, or any system — auto-mapped and validated on the way in.' },
+  { n: '02', icon: 'fa-gears', title: 'Codify Your Institution\'s Rules', desc: 'Set trade policies, pay periods, rest hours, blackout dates, and approval mode — manual, hybrid, or fully automated. Once, not every week.' },
+  { n: '03', icon: 'fa-wand-magic-sparkles', title: 'Your Institution Runs Itself', desc: 'Staff self-coordinate; compliant requests auto-approve; edge cases surface for administrator review. The engine handles the rest.' },
 ];
 
+// NOTE: Placeholder quotes — replace with real institutional customer quotes before launch.
 const TESTIMONIALS = [
-  { quote: 'ShiftMX cut our scheduling overhead by 80%. What used to take a full day now takes 20 minutes. The AI trade analysis alone saves us dozens of hours each month.', name: 'Sarah Chen', role: 'Operations Director', company: 'Pacific Logistics Group', initials: 'SC', color: 'bg-indigo-600' },
-  { quote: 'Our 24/7 engineering team went from scheduling chaos to full coordination in a week. The CSV import brought our entire Kronos history in with zero issues.', name: 'Marcus Williams', role: 'VP of Engineering', company: 'NovaTech Solutions', initials: 'MW', color: 'bg-violet-600' },
-  { quote: 'Managing 200+ employees across three shifts used to take our HR team days. Now the team self-manages trades and we just approve. It\'s transformed how we operate.', name: 'Jennifer Park', role: 'HR Director', company: 'Summit Retail Holdings', initials: 'JP', color: 'bg-emerald-600' },
+  { quote: 'ShiftMX gave our nursing leadership hours back every week. The governance engine encodes our pay-period and rest-hour rules exactly — trades that used to require three approvals now auto-clear overnight.', name: 'Dr. Sarah Chen', role: 'Chief Nursing Officer', company: 'Regional Health System (Placeholder)', initials: 'SC', color: 'bg-indigo-600' },
+  { quote: 'Coordinating coverage across thirty-two schools used to mean a spreadsheet per principal. ShiftMX unified it — one grid, our district\'s policies, real audit trail. It\'s operational infrastructure now.', name: 'Marcus Williams', role: 'Director of Operations', company: 'Metro Unified School District (Placeholder)', initials: 'MW', color: 'bg-violet-600' },
+  { quote: 'We run eleven sites on one platform. Schedule, trades, leave, equipment, bulletins — all in one place, all audited, all scoped to the right department. That\'s the backbone we were missing.', name: 'Jennifer Park', role: 'VP of Workforce Operations', company: 'Multi-Site Operator (Placeholder)', initials: 'JP', color: 'bg-emerald-600' },
 ];
 
 const FAQS = [
-  { q: 'What types of teams can use ShiftMX?', a: 'ShiftMX is industry-agnostic — any team that manages shift-based schedules can use it. Healthcare, manufacturing, retail, logistics, tech, hospitality — if your team works in shifts, ShiftMX can optimize it.' },
-  { q: 'How does the free plan work?', a: 'The Starter plan is free forever with no credit card required. It supports up to 15 team members and 1 department with basic scheduling and shift trading. Upgrade to Professional anytime as your team grows.' },
-  { q: 'Can I import my existing schedule?', a: 'Yes! ShiftMX supports CSV imports from Kronos, UKG, QGenda, AMiON, API Healthcare, and any spreadsheet. The auto-mapping engine recognizes common column names and maps them automatically.' },
-  { q: 'How does AI-powered trade analysis work?', a: 'When a team member requests a shift trade, ShiftMX\'s AI analyzes coverage levels, skill requirements, overtime rules, and scheduling policies to provide an instant recommendation. Managers can approve with confidence.' },
-  { q: 'Is my data secure?', a: 'Absolutely. ShiftMX uses enterprise-grade security with row-level data isolation, encryption at rest and in transit, and SOC 2-aligned practices. Your schedule data stays secure within your organization\'s boundary.' },
-  { q: 'Can I change my plan later?', a: 'Yes — upgrade from Starter to Professional anytime, or contact us to discuss Enterprise. Downgrades are also supported at the end of a billing cycle. No lock-in, ever.' },
+  { q: 'What kinds of institutions does ShiftMX serve?', a: 'Healthcare systems, school districts, higher-education departments, multi-site operators, and public-sector teams. One platform, configured to your institution\'s policies — healthcare is our primary deployment vertical today, and education and multi-site enterprises run on the same core without forks.' },
+  { q: 'Is ShiftMX built for a specific industry?', a: 'No. The core is industry-agnostic by design — that is the distinguishing architectural choice. The same governance engine, schedule grid, and self-service workflows run for a hospital unit, a school district, and a multi-site enterprise. You configure policies; you don\'t fork the product.' },
+  { q: 'How does the free plan work?', a: 'The Starter plan is free forever with no credit card required. It supports up to 15 team members and 1 department — useful for a pilot department before institution-wide rollout.' },
+  { q: 'Can I import my existing schedule?', a: 'Yes. ShiftMX supports CSV imports from Kronos, UKG, QGenda, AMiON, API Healthcare, and any spreadsheet. The auto-mapping engine recognizes common column names and validates rows on import.' },
+  { q: 'How does AI-vetted trade analysis work?', a: 'When staff request a trade, the engine evaluates it against your institution\'s coverage levels, skill requirements, overtime rules, rest-hour minimums, and pay-period boundaries — then either auto-approves, surfaces for review, or denies with reason. Administrators keep override authority; the audit trail captures every decision.' },
+  { q: 'Is institutional data secure?', a: 'ShiftMX is built for institutional requirements: row-level data isolation per organization, encryption at rest and in transit, a full override and change audit trail, and SOC 2-aligned operational practices. Your data stays scoped to your institution\'s boundary.' },
+  { q: 'Can I change my plan later?', a: 'Yes — upgrade from Starter to Professional anytime, or contact us for Enterprise terms (SSO/SAML, custom SLA, on-premise options). Downgrades are supported at the end of a billing cycle. No lock-in.' },
 ];
 
 /* ═══════════════ Navbar ═══════════════ */
@@ -216,24 +225,24 @@ function Hero() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         {/* Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 mb-8">
-          <span className="text-sm text-indigo-300 font-medium">AI-vetted trades · Instant approvals · Zero phone calls</span>
+          <span className="text-sm text-indigo-300 font-medium">Industry-agnostic core · Institution-grade governance · Real-time coordination</span>
         </div>
 
         {/* Headline */}
         <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.1] mb-6">
-          Stop Managing Shift Changes.
+          The operational infrastructure
           <br />
           <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400 bg-clip-text text-transparent">
-            Just Approve Them.
+            institutions run their workforce on.
           </span>
         </h1>
 
         {/* Subheadline */}
         <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-          Your team trades shifts, requests time off, and claims open slots
-          — all AI-vetted, all compliant.
+          From hospital floors to campus departments, ShiftMX is the
+          industry-agnostic backbone for workforce logistics.
           <br className="hidden md:block" />
-          You get <span className="text-white font-semibold">10+ hours back every week.</span>
+          <span className="text-white font-semibold">Your institution&rsquo;s rules, enforced automatically.</span>
         </p>
 
         {/* CTAs */}
@@ -244,6 +253,12 @@ function Hero() {
           >
             Start Free <i className="fa-solid fa-arrow-right ml-2" />
           </Link>
+          <Link
+            to="/dashboard"
+            className="w-full sm:w-auto px-8 py-4 bg-white/10 text-white font-semibold rounded-xl hover:bg-white/20 transition-all text-base backdrop-blur-sm border border-white/20"
+          >
+            <i className="fa-solid fa-play mr-2" /> View Live Demo
+          </Link>
           <a
             href="#how-it-works"
             className="w-full sm:w-auto px-8 py-4 border border-white/20 text-white font-semibold rounded-xl hover:bg-white/5 transition-all text-base backdrop-blur-sm"
@@ -251,7 +266,7 @@ function Hero() {
             See How It Works
           </a>
         </div>
-        <p className="text-xs text-slate-500 mb-8">No credit card required · Free plan available</p>
+        <p className="text-xs text-slate-500 mb-8">Built for institutions · Deployable in an afternoon · Free plan available</p>
 
         {/* App preview mockup */}
         <AppMockup />
@@ -269,10 +284,10 @@ function StatsBar() {
         <Reveal>
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-6 md:p-8 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
             {[
-              { value: '80M+', label: 'U.S. Shift Workers', icon: 'fa-hard-hat' },
-              { value: '10hrs', label: 'Saved per Manager / Week', icon: 'fa-clock' },
-              { value: '$7.2B', label: 'Annual Scheduling Waste', icon: 'fa-chart-line' },
-              { value: '< 2min', label: 'Average Setup Time', icon: 'fa-bolt' },
+              { value: 'Multi-Dept', label: 'Built-in, Not Bolted On', icon: 'fa-building-columns' },
+              { value: '10 hrs', label: 'Admin Time Returned / Week', icon: 'fa-clock' },
+              { value: '1 Layer', label: 'Schedule · Trades · RTO · Ops', icon: 'fa-layer-group' },
+              { value: '< 2 min', label: 'From CSV Import to Live Grid', icon: 'fa-bolt' },
             ].map(s => (
               <div key={s.label} className="text-center">
                 <i className={`fa-solid ${s.icon} text-indigo-600 text-lg mb-2`} />
@@ -296,8 +311,8 @@ function Features() {
         <Reveal>
           <div className="text-center mb-16">
             <p className="text-sm font-bold text-indigo-600 uppercase tracking-widest mb-3">Features</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">Everything you need to run your schedule</h2>
-            <p className="mt-4 text-lg text-slate-500 max-w-2xl mx-auto">From small teams to enterprise — ShiftMX scales with your operations.</p>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">The backbone your institution already needed</h2>
+            <p className="mt-4 text-lg text-slate-500 max-w-2xl mx-auto">One industry-agnostic core &mdash; configured to your institution&rsquo;s policies, scoped to your org structure.</p>
           </div>
         </Reveal>
 
@@ -319,6 +334,38 @@ function Features() {
   );
 }
 
+/* ═══════════════ Beyond Scheduling (Ops Surface) ═══════════════ */
+
+function OpsSurface() {
+  return (
+    <section className="py-20 md:py-24 bg-slate-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal>
+          <div className="text-center mb-12">
+            <p className="text-sm font-bold text-indigo-600 uppercase tracking-widest mb-3">Beyond Scheduling</p>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">A full operational surface, not a single tool</h2>
+            <p className="mt-4 text-lg text-slate-500 max-w-2xl mx-auto">Most shift tools stop at the swap. ShiftMX carries the rest of the operational day &mdash; because your institution does too.</p>
+          </div>
+        </Reveal>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {OPS_SURFACE.map((o, i) => (
+            <Reveal key={o.title} delay={i * 80}>
+              <div className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-50 transition-all duration-300 h-full">
+                <div className="w-11 h-11 bg-indigo-50 rounded-xl flex items-center justify-center mb-4">
+                  <i className={`fa-solid ${o.icon} text-indigo-600`} />
+                </div>
+                <h3 className="text-base font-bold text-slate-900 mb-2">{o.title}</h3>
+                <p className="text-sm text-slate-500 leading-relaxed">{o.desc}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ═══════════════ How It Works ═══════════════ */
 
 function HowItWorks() {
@@ -328,8 +375,8 @@ function HowItWorks() {
         <Reveal>
           <div className="text-center mb-16">
             <p className="text-sm font-bold text-indigo-600 uppercase tracking-widest mb-3">How It Works</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">Up and running in minutes</h2>
-            <p className="mt-4 text-lg text-slate-500 max-w-2xl mx-auto">Three simple steps to transform how your team manages schedules.</p>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">From spreadsheet chaos to institutional backbone</h2>
+            <p className="mt-4 text-lg text-slate-500 max-w-2xl mx-auto">Three steps to turn your institution&rsquo;s scheduling policy into enforced, audited, self-running workflow.</p>
           </div>
         </Reveal>
 
@@ -470,7 +517,7 @@ function Testimonials() {
         <Reveal>
           <div className="text-center mb-16">
             <p className="text-sm font-bold text-indigo-400 uppercase tracking-widest mb-3">Testimonials</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-white">Loved by teams everywhere</h2>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-white">Trusted across institutional settings</h2>
           </div>
         </Reveal>
 
@@ -551,9 +598,9 @@ function CTABanner() {
     <section className="py-24 md:py-32 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700">
       <div className="max-w-4xl mx-auto px-4 text-center">
         <Reveal>
-          <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Ready to optimize your schedule?</h2>
+          <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Ready to give your institution its operational backbone?</h2>
           <p className="text-lg text-indigo-200 mb-10 max-w-xl mx-auto">
-            Built for the 80M+ shift workers in the U.S. alone. Get started in under 2 minutes — no credit card required.
+            From a 200-bed hospital unit to a multi-campus district &mdash; one platform, your rules. Live in under an afternoon.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link to="/signup" className="w-full sm:w-auto px-8 py-4 bg-white text-indigo-700 font-bold rounded-xl hover:bg-indigo-50 transition-all shadow-lg text-base">
@@ -592,7 +639,7 @@ function Footer() {
               </span>
             </div>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Shift management platform for modern teams. Any industry, any size.
+              Operational infrastructure for institutions. Industry-agnostic by design.
             </p>
           </div>
 
@@ -635,6 +682,7 @@ export default function LandingPage() {
       <Hero />
       <StatsBar />
       <Features />
+      <OpsSurface />
       <HowItWorks />
       <PricingSection />
       <Testimonials />

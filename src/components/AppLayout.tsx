@@ -50,6 +50,7 @@ export default function AppLayout() {
       { id: 'trades', icon: 'fa-right-left', label: 'Exchanges', color: 'bg-amber-600' },
       { id: 'equipment', icon: 'fa-x-ray', label: 'Equipment', color: 'bg-cyan-700' },
       { id: 'bulletin', icon: 'fa-bullhorn', label: 'Bulletin Board', color: 'bg-amber-600' }, // required
+      { id: 'resources', icon: 'fa-book-open', label: 'Resources', color: 'bg-sky-700' },
     );
     if (prefs.socialLoungeEnabled) {
       items.push({ id: 'lounge', icon: 'fa-mug-hot', label: 'Social Lounge', color: 'bg-teal-600' });

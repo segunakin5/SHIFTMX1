@@ -18,6 +18,7 @@ import TimeLogPage from './src/pages/TimeLogPage';
 import DeptSchoolPage from './src/pages/DeptSchoolPage';
 import BulletinPage from './src/pages/BulletinPage';
 import SocialLoungePage from './src/pages/SocialLoungePage';
+import ResourcesPage from './src/pages/ResourcesPage';
 
 /** Route guard: renders children only if the current user is a supervisor */
 function SupervisorRoute({ children }: { children: React.ReactNode }) {
@@ -39,6 +40,7 @@ const App: React.FC = () => (
           <Route path="pickx" element={<PickXPage />} />
           <Route path="equipment" element={<EquipmentPage />} />
           <Route path="bulletin" element={<BulletinPage />} />
+          <Route path="resources" element={<ResourcesPage />} />
           <Route path="lounge" element={<SocialLoungePage />} />
           <Route path="meetings" element={<MeetingsPage />} />
           <Route path="timelog" element={<TimeLogPage />} />
