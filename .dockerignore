@@ -1,0 +1,28 @@
+# Dependencies (re-installed inside container)
+node_modules
+
+# Build output
+dist
+
+# Version control
+.git
+.gitignore
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Local Supabase
+supabase/.temp
+supabase/.branches
+
+# IDE / editor
+.vscode
+.idea
+*.sw?
+
+# CI / test
+.github
+coverage
+*.log
